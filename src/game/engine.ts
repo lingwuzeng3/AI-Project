@@ -937,16 +937,16 @@ export class GameEngine {
     scale: number,
     isElite: boolean
   ): Enemy {
-    const curseSpd = 1 + this.player.shrineCurseStacks * 0.14;
+    const curseSpd = 1 + this.player.shrineCurseStacks * 0.08;
     const spdMult =
       this.modeDef.enemySpeedMult *
       this.threatDef.enemySpeedMult *
       curseSpd *
-      (1 + Math.min(0.48, (this.elapsed / this.modeDef.durationSeconds) * 0.36));
+      (1 + Math.min(0.22, (this.elapsed / this.modeDef.durationSeconds) * 0.18));
     const dmgMult =
       this.modeDef.enemyDamageMult *
       this.threatDef.enemyDmgMult *
-      (1 + Math.min(1.2, (this.elapsed / this.modeDef.durationSeconds) * 0.9));
+      (1 + Math.min(1.0, (this.elapsed / this.modeDef.durationSeconds) * 0.75));
 
     let radius = 14;
     let hp = 28 * scale;
@@ -974,7 +974,7 @@ export class GameEngine {
       case 'dart':
         radius = 11;
         hp = 20 * scale;
-        speed = 176 + Math.random() * 18;
+        speed = 148 + Math.random() * 14;
         damage = 14;
         xpValue = 4;
         scoreValue = 30;
@@ -1038,7 +1038,7 @@ export class GameEngine {
       case 'bomber':
         radius = 15;
         hp = 42 * scale;
-        speed = 165;
+        speed = 142;
         damage = 30;
         xpValue = 6;
         shardChance = 0.16;
@@ -1652,7 +1652,9 @@ export class GameEngine {
 
       const slowFactor =
         e.slowTimer > 0 ? (e.isElite ? 0.88 : this.empEvolved ? 0.65 : 0.8) : 1;
-      const moveSpd = e.speed * slowFactor * wardenBoost;
+      // Hard speed cap: normal pursuing enemies never outrun the player's base movement speed
+      const maxChaseSpd = this.stats.moveSpeed * (e.kind === 'dart' || e.kind === 'bomber' ? 0.9 : 0.84);
+      const moveSpd = Math.min(maxChaseSpd, e.speed * slowFactor * wardenBoost);
       e.angle = Math.atan2(dy, dx);
 
       if (e.kind === 'shooter') {
