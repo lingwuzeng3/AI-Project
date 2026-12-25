@@ -3,7 +3,6 @@ import { GoddessMood } from './types';
 export class TavernAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private cachedVoice: SpeechSynthesisVoice | null = null;
   public enabled = true;
   public volume = 0.78;
 
@@ -12,9 +11,6 @@ export class TavernAudio {
     this.volume = volume;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(enabled ? volume : 0, this.ctx.currentTime);
-    }
-    if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
     }
   }
 
@@ -32,57 +28,11 @@ export class TavernAudio {
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
-    this.initVoice();
   }
 
-  private initVoice(): void {
-    if (this.cachedVoice || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return;
-    // Prefer Chinese female voices (e.g. Microsoft Xiaoxiao / Huihui / Google zh-CN)
-    const zh = voices.filter((v) => v.lang.toLowerCase().startsWith('zh'));
-    this.cachedVoice =
-      zh.find((v) => /xiaoxiao|xiaoyi|huihui|yaoyao|female|google/i.test(v.name)) ??
-      zh[0] ??
-      voices[0] ??
-      null;
-  }
-
-  public speak(text: string, mood: GoddessMood = 'smug'): void {
-    if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    this.initVoice();
-    try {
-      window.speechSynthesis.cancel();
-      const cleaned = text.replace(/[～~！!。…]/g, ' ').trim();
-      if (!cleaned) return;
-      const utter = new SpeechSynthesisUtterance(cleaned);
-      if (this.cachedVoice) utter.voice = this.cachedVoice;
-      utter.lang = 'zh-CN';
-      utter.volume = Math.min(1, this.volume);
-      if (mood === 'wasted') {
-        utter.pitch = 1.48;
-        utter.rate = 0.88;
-      } else if (mood === 'flustered') {
-        utter.pitch = 1.45;
-        utter.rate = 1.15;
-      } else if (mood === 'yandere') {
-        utter.pitch = 1.08;
-        utter.rate = 0.94;
-      } else {
-        utter.pitch = 1.3;
-        utter.rate = 1.06;
-      }
-      window.speechSynthesis.speak(utter);
-    } catch {
-      // Ignore speech synthesis errors on unsupported browsers
-    }
-  }
-
-  public stopSpeech(): void {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-  }
+  // No robotic TTS; keep method signatures as no-ops for clean caller compatibility
+  public speak(_text: string, _mood: GoddessMood = 'smug'): void {}
+  public stopSpeech(): void {}
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number): void {
     if (!this.enabled) return;
