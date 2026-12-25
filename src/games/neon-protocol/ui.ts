@@ -1,3 +1,4 @@
+import { achievements } from '../../hub/achievements';
 import { SoundEngine } from './audio';
 import {
   CHARACTER_LIST,
@@ -44,7 +45,8 @@ export class GameUI {
   constructor(
     private engine: GameEngine,
     private save: SaveData,
-    private sound: SoundEngine
+    private sound: SoundEngine,
+    private onBackToHub: () => void
   ) {
     this.bindEvents();
     this.renderTitleScreen();
@@ -56,6 +58,24 @@ export class GameUI {
       this.sound.unlock();
       this.sound.playUiClick();
       this.startRun();
+    });
+
+    $('btn-neon-back-hub').addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.sound.stopBgm();
+      this.onBackToHub();
+    });
+
+    $('btn-open-neon-ach').addEventListener('click', () => {
+      this.sound.unlock();
+      this.sound.playUiClick();
+      this.renderAchievements();
+      $('modal-neon-ach').classList.remove('hidden');
+    });
+
+    $('btn-close-neon-ach').addEventListener('click', () => {
+      this.sound.playUiClick();
+      $('modal-neon-ach').classList.add('hidden');
     });
 
     $('btn-open-leaderboard').addEventListener('click', () => {
@@ -374,6 +394,12 @@ export class GameUI {
       });
       grid.appendChild(card);
     }
+  }
+
+  private renderAchievements(): void {
+    const prog = achievements.getProgress('neon');
+    $('neon-ach-progress').textContent = `已解锁 ${prog.unlocked} / ${prog.total}`;
+    $('neon-ach-grid').innerHTML = achievements.renderGridHtml('neon');
   }
 
   private renderLeaderboard(): void {

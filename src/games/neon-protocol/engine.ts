@@ -1,3 +1,4 @@
+import { achievements } from '../../hub/achievements';
 import { SoundEngine } from './audio';
 import {
   CHARACTERS,
@@ -475,6 +476,7 @@ export class GameEngine {
     }
 
     if (clearedBullets > 0) {
+      if (clearedBullets >= 10) achievements.unlock('np_bullet_cancel');
       this.floatingTexts.push({
         x: this.player.x,
         y: this.player.y - 36,
@@ -724,6 +726,7 @@ export class GameEngine {
   }
 
   private activateShrine(s: RiskShrine): void {
+    achievements.unlock('np_shrine');
     this.sound.playEvolution();
     this.addShockwave(s.x, s.y, 180, s.color, 0.45, 4);
     this.triggerShake(0.25, 6);
@@ -2008,6 +2011,9 @@ export class GameEngine {
     this.kills++;
     this.combo++;
     this.comboTimer = 4.2;
+    if (this.kills >= 100) achievements.unlock('np_first_blood');
+    if (this.kills >= 500) achievements.unlock('np_slayer');
+    if (this.combo >= 50) achievements.unlock('np_combo50');
     this.score += Math.round(e.scoreValue * this.getScoreMultiplier());
     this.sound.playKill(e.isBoss);
     this.spawnParticles(e.x, e.y, e.color, e.isBoss ? 32 : e.isElite ? 16 : 7, e.isBoss ? 320 : 165);
@@ -2057,6 +2063,10 @@ export class GameEngine {
         bobPhase: 1,
       });
       if (e.kind === 'omegaBoss' && !this.endlessMode) {
+        achievements.unlock('np_clear_standard');
+        if (this.gameModeId === 'blitz') achievements.unlock('np_clear_blitz');
+        if (this.gameModeId === 'inferno') achievements.unlock('np_clear_inferno');
+        if (this.threatLevel >= 3) achievements.unlock('np_threat3');
         this.activeBoss = null;
         this.mode = 'victory';
         this.callbacks.onVictory();
@@ -2392,6 +2402,7 @@ export class GameEngine {
       const w = this.player.weapons.find((item) => item.id === opt.id);
       if (w) {
         w.evolved = true;
+        achievements.unlock('np_evolution');
         this.score += Math.round(500 * this.getScoreMultiplier());
         this.sound.playEvolution();
         this.addShockwave(this.player.x, this.player.y, 220, '#ffd23f', 0.5, 5);
@@ -2442,6 +2453,7 @@ export class GameEngine {
     if (readyEvos.length > 0) {
       const w = readyEvos[0];
       w.evolved = true;
+      achievements.unlock('np_evolution');
       this.score += Math.round(500 * this.getScoreMultiplier());
       const def = WEAPONS[w.id];
       rewards.push({
