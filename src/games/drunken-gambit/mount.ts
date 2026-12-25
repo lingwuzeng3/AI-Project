@@ -106,10 +106,28 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
                   : renderDuelTable()
           }
         </main>
+        ${renderExecutionCutIn()}
         ${renderModal()}
       </div>
     `;
     bindDynamicEvents();
+  }
+
+  function renderExecutionCutIn(): string {
+    const cut = engine.executionCutIn;
+    if (!cut) return '';
+    return `
+      <div class="dg-cutin-overlay kind-${cut.kind}" data-act="dismiss-cutin">
+        <div class="dg-cutin-rays"></div>
+        <div class="dg-cutin-box">
+          <div class="dg-cutin-portrait">${renderGoddessSvg(cut.mood)}</div>
+          <div class="dg-cutin-title">${cut.title}</div>
+          <div class="dg-cutin-sub">${cut.subtitle}</div>
+          <div class="dg-cutin-line">“${cut.line}”</div>
+          <div class="dg-cutin-skip">点击任意处继续</div>
+        </div>
+      </div>
+    `;
   }
 
   function renderTopBar(): string {
@@ -180,9 +198,26 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             ? '绯月·醺儿正在思考并挑选酒杯……'
             : '';
 
+    const rosterHtml = engine.trayRoster
+      .map((item) => {
+        const d = DRINKS[item.drinkId];
+        const card = TRICK_CARDS[d.grantCard];
+        return `
+          <div class="dg-roster-chip${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
+            <span class="dg-roster-dot"></span>
+            <strong>${d.name}</strong>
+            <span class="dg-roster-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</span>
+            <span class="dg-roster-grant">赠:${card.icon}${card.name}</span>
+            ${item.consumed ? `<span class="dg-roster-by">${item.consumedBy === 'player' ? '你已饮' : '女神已饮'}</span>` : ''}
+          </div>
+        `;
+      })
+      .join('');
+
     const glassesHtml = engine.glasses
       .map((g, idx) => {
         const drink = DRINKS[g.drinkId];
+        const grantCard = TRICK_CARDS[drink.grantCard];
         const effProof = Math.round(g.proof * g.multiplier);
         const isSwapFirst = engine.swapFirstGlassUid === g.uid;
         const selectable = engine.phase === 'player_turn' && !g.consumed;
@@ -199,6 +234,11 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             <div class="dg-glass-proof ${effProof >= 40 ? 'lethal' : effProof <= 0 ? 'safe' : ''}">
               ${g.consumed ? '—' : g.revealed ? `${effProof >= 0 ? '+' : ''}${effProof}°` : '???°'}
             </div>
+            ${
+              !g.consumed && g.revealed
+                ? `<div class="dg-glass-grant">赠 ${grantCard.icon}${grantCard.name}</div>`
+                : ''
+            }
           </button>
         `;
       })
@@ -257,6 +297,10 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
 
         <!-- Center Velvet Table -->
         <div class="dg-table">
+          <div class="dg-roster-wrap">
+            <span class="dg-roster-label">本轮酒单 (3选2 · 已饮 ${engine.consumedThisTray}/2)</span>
+            <div class="dg-roster-bar">${rosterHtml}</div>
+          </div>
           <div class="dg-turn-banner">${targetHint}</div>
           <div class="dg-glasses-row">${glassesHtml}</div>
 
@@ -463,11 +507,11 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           <div class="dg-modal" onclick="event.stopPropagation()">
             <div class="dg-modal-head"><h3>📜 玩法与超醉斩杀规则</h3><button class="dg-btn-ghost" data-act="close-modal">✕</button></div>
             <ul class="dg-rules-list">
-              <li><strong>配酒与洗杯：</strong>每轮会展示 4~5 杯不同度数的酒，记住成分后点击洗杯隐藏。</li>
-              <li><strong>酒诡卡策略：</strong>先用【透视之眼】查明高度烈酒，再用【恶魔祝福 x2】+【强行劝酒】精准喂给女神！</li>
-              <li><strong>醉态禁术卡：</strong>当你自身醉意达到 <strong>≥ 50%</strong> 时，将解锁威力恐怖的禁术卡（血酒共饮、深渊加注 x3、规则撕裂），绝境翻盘！</li>
-              <li><strong>超醉斩杀：</strong>让女神醉意超出上限 <strong>≥ 15°</strong>（持有黄金圣杯为 12°），触发超醉斩杀并获得巨额金币与高分！</li>
-              <li><strong>多重结局：</strong>在暗黑吧台永久升级蜡烛、解锁七宗罪秘酒与三大地狱秘宝，解锁全部 6 种结局。</li>
+              <li><strong>固定 3 选 2 拼酒：</strong>每轮固定配制 3 杯酒，你与女神共选出 2 杯饮用（剩余 1 杯展示后重配新酒单）。</li>
+              <li><strong>酒单状态备忘：</strong>洗杯后上方始终保留本轮 3 杯酒的成分清单与已饮状态，方便你结合透视进行排除推理。</li>
+              <li><strong>喝特定酒拿专属卡：</strong>每轮随机发放基本卡，而<strong>亲自喝下不同的酒会立刻获得对应专属特殊卡/禁术卡</strong>！</li>
+              <li><strong>改度数自动显形：</strong>使用【恶魔祝福 x2】或【冰块稀释 ÷2】指定某杯酒时，会同步揭示该杯的真实酒名与最新度数。</li>
+              <li><strong>超醉斩杀与处决：</strong>让女神醉意超出上限 <strong>≥ 15°</strong> 触发超醉斩杀特写演出与巨额金币奖励！</li>
             </ul>
           </div>
         </div>
@@ -534,8 +578,12 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         audio.unlock();
         audio.playClick();
         const act = el.dataset.act;
-        if (act === 'back-hub') onBackToHub();
-        else if (act === 'start-run') engine.startNewRun();
+        if (act === 'back-hub') {
+          audio.stopSpeech();
+          onBackToHub();
+        } else if (act === 'dismiss-cutin') {
+          engine.dismissCutIn();
+        } else if (act === 'start-run') engine.startNewRun();
         else if (act === 'open-bar-direct') engine.enterDarkBar();
         else if (act === 'back-dg-title') {
           engine.phase = 'title';
@@ -600,6 +648,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   render();
 
   return () => {
+    audio.stopSpeech();
     window.removeEventListener('pointerdown', onUnlock);
     root.innerHTML = '';
   };

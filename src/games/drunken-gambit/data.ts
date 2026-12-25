@@ -8,7 +8,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 0,
     color: '#93c5fd',
     glow: 'rgba(147, 197, 253, 0.45)',
-    desc: '0° 清水，安全无害，不会增加醉意。',
+    desc: '0° 清水，安全无害。饮用赠【透视之眼】。',
+    grantCard: 'peek',
   },
   ale: {
     id: 'ale',
@@ -17,7 +18,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 14,
     color: '#d97706',
     glow: 'rgba(217, 119, 6, 0.45)',
-    desc: '14° 低度麦酒，轻微醉意。',
+    desc: '14° 低度麦酒。饮用赠【袖里乾坤】。',
+    grantCard: 'steal_card',
   },
   crimson: {
     id: 'crimson',
@@ -26,7 +28,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 26,
     color: '#e11d48',
     glow: 'rgba(225, 29, 72, 0.5)',
-    desc: '26° 经典烈酒，中度上头。',
+    desc: '26° 经典烈酒。饮用赠【强行劝酒】。',
+    grantCard: 'force_feed',
   },
   absinthe: {
     id: 'absinthe',
@@ -35,7 +38,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 40,
     color: '#10b981',
     glow: 'rgba(16, 185, 129, 0.5)',
-    desc: '40° 高度烈酒，配合倍率卡足以致命。',
+    desc: '40° 高度烈酒。饮用赠【灵魂窥探】。',
+    grantCard: 'scan_all',
   },
   hellfire: {
     id: 'hellfire',
@@ -44,7 +48,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 56,
     color: '#ff2442',
     glow: 'rgba(255, 36, 66, 0.65)',
-    desc: '56° 极度烈酒，一口半管醉意！',
+    desc: '56° 极度烈酒！饮用赠禁术【血酒共饮】。',
+    grantCard: 'blood_toast',
   },
   // Unlockable Seven Deadly Sins Liquors
   sin_wrath: {
@@ -54,7 +59,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 66,
     color: '#ff4500',
     glow: 'rgba(255, 69, 0, 0.7)',
-    desc: '66° 七宗罪烈酒！斩杀超醉的终极杀器。',
+    desc: '66° 七宗罪烈酒！饮用赠禁术【深渊加注】。',
+    grantCard: 'abyss_raise',
     isSin: true,
     unlockCost: 90,
     special: 'wrath',
@@ -66,7 +72,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 28,
     color: '#ec4899',
     glow: 'rgba(236, 72, 153, 0.6)',
-    desc: '28° 饮用时额外溅射对方 +14° 醉意。',
+    desc: '28° 溅射对方 +14° 醉意。饮用赠【双杯连饮】。',
+    grantCard: 'double_gulp',
     isSin: true,
     unlockCost: 75,
     special: 'lust',
@@ -78,7 +85,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: -18,
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.6)',
-    desc: '-18° 奇迹醒酒露！饮用后直接醒酒 18°。',
+    desc: '-18° 醒酒神露！饮用赠禁术【规则撕裂】。',
+    grantCard: 'soul_shatter',
     isSin: true,
     unlockCost: 85,
     special: 'sloth',
@@ -90,7 +98,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 32,
     color: '#fbbf24',
     glow: 'rgba(251, 191, 36, 0.65)',
-    desc: '32° 玩家饮用时立刻获得 +30 枚地狱金币！',
+    desc: '32° 饮用得 +30 金币。饮用赠【酒气升腾】。',
+    grantCard: 'amplify_all',
     isSin: true,
     unlockCost: 70,
     special: 'greed',
@@ -122,7 +131,7 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🔥',
     category: 'boost',
     needsGlassTarget: true,
-    desc: '指定 1 杯酒，本轮烈度翻倍（x2）！',
+    desc: '指定 1 杯酒，揭示其酒名与度数，并使本轮烈度翻倍（x2）！',
   },
   force_feed: {
     id: 'force_feed',
@@ -149,7 +158,7 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🧊',
     category: 'defense',
     needsGlassTarget: true,
-    desc: '指定 1 杯酒，将其烈度减半。',
+    desc: '指定 1 杯酒，揭示其酒名与度数，并将其烈度减半！',
   },
   sober_pill: {
     id: 'sober_pill',
@@ -307,6 +316,15 @@ export const ENDINGS: Record<EndingId, EndingDef> = {
 };
 
 export const ENDING_LIST: EndingDef[] = Object.values(ENDINGS);
+
+export const BASIC_CARD_POOL: TrickCardId[] = [
+  'peek',
+  'double_proof',
+  'dilute',
+  'swap_glass',
+  'shield',
+  'sober_pill',
+];
 
 export const BASE_UNLOCKED_DRINKS: DrinkId[] = ['water', 'ale', 'crimson', 'absinthe', 'hellfire'];
 export const BASE_UNLOCKED_CARDS: TrickCardId[] = [

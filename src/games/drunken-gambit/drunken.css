@@ -336,8 +336,81 @@
   background: radial-gradient(circle at 50% 45%, #3a0d1d 0%, #1d060e 75%);
   border: 2px solid rgba(212, 175, 55, 0.45);
   border-radius: 20px;
-  padding: 18px 20px;
+  padding: 16px 20px;
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+
+.dg-roster-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.dg-roster-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #d6b2bc;
+}
+
+.dg-roster-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dg-roster-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(14, 4, 8, 0.85);
+  border: 1px solid color-mix(in srgb, var(--drink-color, #fbbf24) 55%, transparent);
+  font-size: 11.5px;
+}
+
+.dg-roster-chip.used {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.dg-roster-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--drink-color, #fbbf24);
+}
+
+.dg-roster-deg {
+  color: #fbbf24;
+  font-weight: 800;
+}
+
+.dg-roster-grant {
+  color: #bae6fd;
+  font-size: 10.5px;
+}
+
+.dg-roster-by {
+  font-size: 10px;
+  color: #fda4af;
+  text-decoration: none;
+}
+
+.dg-glass-grant {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  padding: 2px 6px;
+  border-radius: 6px;
 }
 
 .dg-turn-banner {
@@ -819,4 +892,104 @@
   text-align: center;
   padding: 28px;
   color: #c29aa6;
+}
+
+/* ===== EXECUTION CUT-IN OVERLAY ===== */
+.dg-cutin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(190, 18, 60, 0.85), rgba(8, 2, 5, 0.96));
+  cursor: pointer;
+  animation: dgCutInFlash 0.35s ease-out;
+  overflow: hidden;
+}
+
+.dg-cutin-overlay.kind-overdrunk {
+  background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.35), rgba(190, 18, 60, 0.85) 45%, rgba(8, 2, 5, 0.97));
+}
+
+.dg-cutin-overlay.kind-blackout {
+  background: radial-gradient(circle at 50% 50%, rgba(127, 29, 29, 0.88), rgba(4, 1, 2, 0.98));
+}
+
+.dg-cutin-rays {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(251, 191, 36, 0.12) 0deg 10deg,
+    transparent 10deg 24deg
+  );
+  animation: dgSpinRays 12s linear infinite;
+  pointer-events: none;
+}
+
+.dg-cutin-box {
+  position: relative;
+  text-align: center;
+  padding: 28px 36px;
+  max-width: 560px;
+  animation: dgCutInSlam 0.42s cubic-bezier(0.2, 1.15, 0.3, 1);
+}
+
+.dg-cutin-portrait {
+  width: 170px;
+  margin: 0 auto 12px;
+  animation: dgPortraitShake 0.45s ease-in-out 2;
+}
+
+.dg-cutin-title {
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ffd23f;
+  text-shadow: 0 4px 24px rgba(225, 29, 72, 0.9), 0 0 12px #000;
+}
+
+.dg-cutin-sub {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  margin: 8px 0 12px;
+}
+
+.dg-cutin-line {
+  font-size: 15px;
+  color: #fecdd3;
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.dg-cutin-skip {
+  margin-top: 14px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: 0.1em;
+}
+
+@keyframes dgCutInFlash {
+  0% { opacity: 0; filter: brightness(2.2); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes dgCutInSlam {
+  0% { transform: scale(1.45); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes dgPortraitShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-8px) rotate(-4deg); }
+  75% { transform: translateX(8px) rotate(4deg); }
+}
+
+@keyframes dgSpinRays {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }

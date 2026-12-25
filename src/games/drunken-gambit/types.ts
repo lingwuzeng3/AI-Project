@@ -56,6 +56,7 @@ export interface DrinkDef {
   color: string;
   glow: string;
   desc: string;
+  grantCard: TrickCardId; // Drinking this grants its signature special card!
   isSin?: boolean;
   unlockCost?: number;
   special?: 'wrath' | 'lust' | 'sloth' | 'greed';
@@ -90,6 +91,21 @@ export interface EndingDef {
   color: string;
   hint: string;
   epilogue: string;
+}
+
+export interface TrayRosterItem {
+  drinkId: DrinkId;
+  baseProof: number;
+  consumed: boolean;
+  consumedBy?: 'player' | 'goddess';
+}
+
+export interface ExecutionCutIn {
+  kind: 'overdrunk' | 'win' | 'blackout';
+  title: string;
+  subtitle: string;
+  line: string;
+  mood: GoddessMood;
 }
 
 export interface GlassSlot {
