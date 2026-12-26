@@ -490,7 +490,11 @@ export class DrunkenEngine {
       case 'dilute':
         if (target1) {
           const keep = lv === 1 ? 0.65 : lv === 2 ? 0.45 : 0.25;
-          target1.proof = Math.round(target1.proof * keep);
+          // Positive proof reduces toward 0; negative (sobering) proof becomes even smaller (more negative)
+          target1.proof =
+            target1.proof < 0
+              ? Math.round(target1.proof * (2 - keep))
+              : Math.round(target1.proof * keep);
           target1.revealed = true;
           target1.taggedBy = '已稀释';
           const eff = Math.round(target1.proof * target1.multiplier);

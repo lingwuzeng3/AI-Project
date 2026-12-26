@@ -211,6 +211,25 @@ class AchievementManager {
     return { unlocked, total: list.length };
   }
 
+  public reset(game?: GameKey): void {
+    if (!game) {
+      this.unlocked = {};
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    } else {
+      for (const def of ACHIEVEMENTS) {
+        if (def.game === game) {
+          delete this.unlocked[def.id];
+        }
+      }
+      this.persist();
+    }
+    this.listeners.forEach((cb) => cb());
+  }
+
   public unlock(id: string): boolean {
     if (this.unlocked[id]) return false;
     const def = ACHIEVEMENTS.find((a) => a.id === id);
