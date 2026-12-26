@@ -1,14 +1,16 @@
 import {
   BASE_UNLOCKED_CARDS,
   BASE_UNLOCKED_DRINKS,
+  DRINKS,
   getDefaultCardLevels,
   getXpForLevel,
   MAX_PLAYER_LEVEL,
+  TRICK_CARDS,
 } from './data';
-import { DrunkenRunRecord, DrunkenSaveData, EndingId } from './types';
+import { DrinkId, DrunkenRunRecord, DrunkenSaveData, EndingId, TrickCardId } from './types';
 
-const STORAGE_KEY = 'drunken_gambit_save_v2';
-const LEGACY_KEY = 'drunken_gambit_save_v1';
+const STORAGE_KEY = 'drunken_gambit_save_v3';
+const LEGACY_KEYS = ['drunken_gambit_save_v2', 'drunken_gambit_save_v1'];
 
 export function createDefaultDrunkenSave(): DrunkenSaveData {
   return {
@@ -33,22 +35,48 @@ export function createDefaultDrunkenSave(): DrunkenSaveData {
 export function loadDrunkenSave(): DrunkenSaveData {
   const def = createDefaultDrunkenSave();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      for (const k of LEGACY_KEYS) {
+        raw = localStorage.getItem(k);
+        if (raw) break;
+      }
+    }
     if (!raw) return def;
     const parsed = JSON.parse(raw) as Partial<DrunkenSaveData>;
+
+    const validDrinks = Array.isArray(parsed.unlockedDrinks)
+      ? (parsed.unlockedDrinks.filter((id) => id in DRINKS) as DrinkId[])
+      : [...BASE_UNLOCKED_DRINKS];
+    for (const base of BASE_UNLOCKED_DRINKS) {
+      if (!validDrinks.includes(base)) validDrinks.push(base);
+    }
+
+    // Ensure unlockedCards matches 5 basic cards + unlocked Sins' corresponding advanced cards
+    const validCards: TrickCardId[] = [...BASE_UNLOCKED_CARDS];
+    for (const dId of validDrinks) {
+      const gc = DRINKS[dId].grantCard;
+      if (gc && gc in TRICK_CARDS && !validCards.includes(gc)) {
+        validCards.push(gc);
+      }
+    }
+
+    const levels = getDefaultCardLevels();
+    if (parsed.cardLevels) {
+      for (const key of Object.keys(levels) as TrickCardId[]) {
+        const v = parsed.cardLevels[key];
+        if (typeof v === 'number' && v >= 1 && v <= 3) levels[key] = v;
+      }
+    }
+
     return {
       ...def,
       ...parsed,
       level: Math.max(1, Math.min(MAX_PLAYER_LEVEL, parsed.level ?? 1)),
       selectedMode: parsed.selectedMode === 'hell99' ? 'hell99' : 'free',
-      unlockedDrinks: Array.isArray(parsed.unlockedDrinks) ? parsed.unlockedDrinks : def.unlockedDrinks,
-      unlockedCards: Array.isArray(parsed.unlockedCards)
-        ? parsed.unlockedCards.filter((id) => (id as string) !== 'scan_all')
-        : def.unlockedCards,
-      cardLevels: {
-        ...def.cardLevels,
-        ...(parsed.cardLevels ?? {}),
-      },
+      unlockedDrinks: validDrinks,
+      unlockedCards: validCards,
+      cardLevels: levels,
       unlockedEndings: Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : [],
       leaderboard: Array.isArray(parsed.leaderboard)
         ? parsed.leaderboard.map((r) => ({

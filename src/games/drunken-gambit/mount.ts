@@ -124,15 +124,6 @@ function renderGlassSvg(glass: GlassSlot): string {
           <ellipse cx="40" cy="88" rx="17" ry="4" fill="none" stroke="#34d399" stroke-width="2"/>
         </svg>
       `;
-    case 'rocks': // 厚底威士忌烈酒方杯
-      return `
-        <svg viewBox="0 0 80 100" class="dg-glass-svg">
-          <rect x="16" y="28" width="48" height="58" rx="4" fill="rgba(255,255,255,0.06)" stroke="#ff6b81" stroke-width="2.4"/>
-          <rect x="19" y="42" width="42" height="34" fill="${fill}" opacity="${op}"/>
-          <rect x="16" y="76" width="48" height="10" rx="2" fill="rgba(255,255,255,0.16)" stroke="#ff6b81" stroke-width="1.5"/>
-          ${!glass.consumed ? '<rect x="30" y="48" width="14" height="14" transform="rotate(15 37 55)" fill="rgba(255,255,255,0.28)"/>' : ''}
-        </svg>
-      `;
     case 'demon': // 尖角恶魔圣杯 (暴怒)
       return `
         <svg viewBox="0 0 80 100" class="dg-glass-svg">
@@ -158,6 +149,24 @@ function renderGlassSvg(glass: GlassSlot): string {
           <polygon points="40,26 57,44 40,66 23,44" fill="${fill}" opacity="${op}"/>
           <line x1="40" y1="72" x2="40" y2="88" stroke="#7dd3fc" stroke-width="2.4"/>
           <ellipse cx="40" cy="89" rx="16" ry="3.5" fill="none" stroke="#7dd3fc" stroke-width="2"/>
+        </svg>
+      `;
+    case 'tankard': // 双耳重型酒缸 (暴食)
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M18 32 Q6 36 6 54 Q6 70 18 72" fill="none" stroke="#c084fc" stroke-width="3.5"/>
+          <path d="M62 32 Q74 36 74 54 Q74 70 62 72" fill="none" stroke="#c084fc" stroke-width="3.5"/>
+          <path d="M20 22 L60 22 L64 84 L16 84 Z" fill="rgba(255,255,255,0.06)" stroke="#c084fc" stroke-width="2.2"/>
+          <path d="M20 36 L60 36 L62 81 L18 81 Z" fill="${fill}" opacity="${op}"/>
+        </svg>
+      `;
+    case 'crown': // 皇冠高脚白兰地杯 (傲慢)
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M18 22 L28 12 L40 22 L52 12 L62 22 Q64 56 40 62 Q16 56 18 22 Z" fill="rgba(255,255,255,0.07)" stroke="#fbbf24" stroke-width="2.4"/>
+          <path d="M21 34 L59 34 Q59 54 40 59 Q21 54 21 34 Z" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="62" x2="40" y2="87" stroke="#fbbf24" stroke-width="3"/>
+          <ellipse cx="40" cy="89" rx="19" ry="4" fill="rgba(251,191,36,0.22)" stroke="#fbbf24" stroke-width="2"/>
         </svg>
       `;
     case 'chalice': // 宽口黄金圣杯 (贪婪)
@@ -296,13 +305,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       ? engine.hand.find((c) => c.uid === engine.pendingCardUid)
       : null;
     const targetHint = pendingCard
-      ? `正在施放【${TRICK_CARDS[pendingCard.cardId].name} Lv.${engine.getCardLevel(pendingCard.cardId)}】：${
-          TRICK_CARDS[pendingCard.cardId].needsTwoGlasses
-            ? engine.swapFirstGlassUid
-              ? '请选择第 2 个酒杯完成交换'
-              : '请选择第 1 个酒杯'
-            : '请点击桌上的 1 个酒杯作为目标'
-        }（再次点击卡牌可取消）`
+      ? `正在施放【${TRICK_CARDS[pendingCard.cardId].name} Lv.${engine.getCardLevel(pendingCard.cardId)}】：请点击桌上的 1 个酒杯作为目标（再次点击卡牌可取消）`
       : engine.phase === 'preview'
         ? '配酒阶段：先记住本轮 3 杯原酒与器型，可花金币换酒或直接洗杯！'
         : engine.phase === 'player_turn'
@@ -315,12 +318,13 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       .map((item) => {
         const d = DRINKS[item.drinkId];
         const card = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
+        const grantText = card ? `赠:${card.icon}${card.name}` : '赠:随机基本卡';
         return `
           <div class="dg-roster-chip${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
             <span class="dg-roster-dot"></span>
             <strong>${d.name}</strong>
             <span class="dg-roster-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</span>
-            ${card ? `<span class="dg-roster-grant">赠:${card.icon}${card.name}</span>` : ''}
+            <span class="dg-roster-grant">${grantText}</span>
             ${item.consumed ? `<span class="dg-roster-by">${item.consumedBy === 'player' ? '你已饮' : '女神已饮'}</span>` : ''}
           </div>
         `;
@@ -332,12 +336,11 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         const drink = DRINKS[g.drinkId];
         const grantCard = drink.grantCard ? TRICK_CARDS[drink.grantCard] : null;
         const effProof = Math.round(g.proof * g.multiplier);
-        const isSwapFirst = engine.swapFirstGlassUid === g.uid;
         const isGoddessPicking = engine.goddessPickingUid === g.uid;
         const selectable = engine.phase === 'player_turn' && !g.consumed;
         return `
           <button
-            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' && !g.revealed ? ' shuffling' : ''}${isSwapFirst ? ' swap-selected' : ''}${isGoddessPicking ? ' goddess-picking' : ''}${pendingCard && selectable ? ' targetable' : ''}"
+            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' && !g.revealed ? ' shuffling' : ''}${isGoddessPicking ? ' goddess-picking' : ''}${pendingCard && selectable ? ' targetable' : ''}"
             data-glass="${g.uid}"
             ${selectable ? '' : 'disabled'}
           >
@@ -349,8 +352,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               ${g.consumed ? '—' : g.revealed ? `${effProof >= 0 ? '+' : ''}${effProof}°` : '???°'}
             </div>
             ${
-              !g.consumed && g.revealed && grantCard
-                ? `<div class="dg-glass-grant">赠 ${grantCard.icon}${grantCard.name}</div>`
+              !g.consumed && g.revealed
+                ? `<div class="dg-glass-grant">${grantCard ? `赠 ${grantCard.icon}${grantCard.name}` : '赠 随机基本卡'}</div>`
                 : ''
             }
           </button>
@@ -548,29 +551,14 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       .map((id) => {
         const d = DRINKS[id];
         const owned = save.unlockedDrinks.includes(id);
+        const card = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
         return `
           <div class="dg-shop-item${owned ? ' owned' : ''}">
             <div class="dg-shop-head"><strong>${d.name}</strong><span>${d.proof >= 0 ? `+${d.proof}°` : `${d.proof}°`}</span></div>
             <p>${d.desc}</p>
+            ${card ? `<div class="dg-glass-grant" style="align-self:flex-start;">绑定进阶卡: ${card.icon} ${card.name}</div>` : ''}
             <button class="dg-btn-gold" data-buy-drink="${id}" ${owned || save.coins < (d.unlockCost ?? 999) ? 'disabled' : ''}>
-              ${owned ? '已解锁 ✓' : `解锁 🪙 ${d.unlockCost}`}
-            </button>
-          </div>
-        `;
-      })
-      .join('');
-
-    const extraCards = (Object.keys(TRICK_CARDS) as TrickCardId[])
-      .filter((id) => Boolean(TRICK_CARDS[id].unlockCost))
-      .map((id) => {
-        const c = TRICK_CARDS[id];
-        const owned = save.unlockedCards.includes(id);
-        return `
-          <div class="dg-shop-item${owned ? ' owned' : ''}">
-            <div class="dg-shop-head"><strong>${c.icon} ${c.name}</strong><span>进阶卡</span></div>
-            <p>${c.levelDescs[0]}</p>
-            <button class="dg-btn-gold" data-buy-card="${id}" ${owned || save.coins < (c.unlockCost ?? 999) ? 'disabled' : ''}>
-              ${owned ? '已解锁 ✓' : `解锁 🪙 ${c.unlockCost}`}
+              ${owned ? '已解锁 ✓' : `解锁秘酒 🪙 ${d.unlockCost}`}
             </button>
           </div>
         `;
@@ -586,7 +574,10 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         const nextDesc = maxed ? c.levelDescs[2] : c.levelDescs[lv];
         return `
           <div class="dg-shop-item${maxed ? ' owned' : ''}">
-            <div class="dg-shop-head"><strong>${c.icon} ${c.name}</strong><span>LV.${lv} / ${MAX_CARD_LEVEL}</span></div>
+            <div class="dg-shop-head">
+              <strong>${c.icon} ${c.name} <em style="font-style:normal;font-size:10px;color:#fbbf24;">${c.isBasic ? '基本' : '进阶'}</em></strong>
+              <span>LV.${lv} / ${MAX_CARD_LEVEL}</span>
+            </div>
             <p>${maxed ? `满级效果：${nextDesc}` : `下级效果：${nextDesc}`}</p>
             <button class="dg-btn-gold" data-upgrade-card="${id}" ${maxed || save.coins < cost ? 'disabled' : ''}>
               ${maxed ? '已满级 MAX' : `升级至 LV.${lv + 1} · 🪙 ${cost}`}
@@ -616,7 +607,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         <div class="dg-bar-header">
           <div>
             <h2>🕯️ 万魔殿暗黑吧台</h2>
-            <p>金币仅用于换酒、解锁秘酒/卡牌与升级卡牌（LV.1→3）· 持有 <strong>🪙 ${save.coins} 金币</strong></p>
+            <p>金币用于换酒、解锁七宗罪秘酒与升级 12 张酒诡卡（LV.1→3）· 持有 <strong>🪙 ${save.coins} 金币</strong></p>
           </div>
           <div class="dg-bar-actions">
             ${
@@ -628,11 +619,11 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           </div>
         </div>
 
-        <h3 class="dg-bar-sec">1. 酒诡卡升级（LV.1 → LV.3 质变强化）</h3>
-        <div class="dg-shop-grid">${upgradeCardsHtml}</div>
+        <h3 class="dg-bar-sec">1. 解锁七宗罪秘酒（共 7 款 · 解锁即激活对应进阶卡）</h3>
+        <div class="dg-shop-grid">${sinDrinks}</div>
 
-        <h3 class="dg-bar-sec">2. 解锁七宗罪秘酒 & 进阶酒诡卡</h3>
-        <div class="dg-shop-grid">${sinDrinks}${extraCards}</div>
+        <h3 class="dg-bar-sec">2. 升级酒诡卡（5 基本卡 + 已解锁进阶卡 · LV.1 → LV.3）</h3>
+        <div class="dg-shop-grid">${upgradeCardsHtml}</div>
 
         <h3 class="dg-bar-sec">3. 等级里程碑秘宝（喝酒升级自动解锁 · 当前 LV.${save.level}/${MAX_PLAYER_LEVEL}）</h3>
         <div class="dg-shop-grid">${relicHtml}</div>
@@ -685,7 +676,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               <div class="dg-pouring-name">${d.name}</div>
               <div class="dg-pouring-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</div>
               <p class="dg-pouring-desc">${d.desc}</p>
-              ${grant ? `<div class="dg-glass-grant">饮用赠: ${grant.icon} ${grant.name}</div>` : ''}
+              <div class="dg-glass-grant">${grant ? `饮用赠: ${grant.icon} ${grant.name}` : '饮用赠: 随机基本卡'}</div>
             </div>
           `;
         })
@@ -851,9 +842,6 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
 
     root.querySelectorAll<HTMLElement>('[data-buy-drink]').forEach((el) => {
       el.addEventListener('click', () => engine.unlockSinDrink(el.dataset.buyDrink as DrinkId));
-    });
-    root.querySelectorAll<HTMLElement>('[data-buy-card]').forEach((el) => {
-      el.addEventListener('click', () => engine.unlockExtraCard(el.dataset.buyCard as TrickCardId));
     });
     root.querySelectorAll<HTMLElement>('[data-upgrade-card]').forEach((el) => {
       el.addEventListener('click', () => engine.upgradeCard(el.dataset.upgradeCard as TrickCardId));

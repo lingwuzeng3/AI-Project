@@ -77,7 +77,6 @@ export class DrunkenEngine {
   public goddessActionHint = '';
   public hand: HandCard[] = [];
   public pendingCardUid: number | null = null;
-  public swapFirstGlassUid: number | null = null;
 
   public goddessMood: GoddessMood = 'smug';
   public goddessSpeech = GODDESS_LINES.intro[0];
@@ -180,7 +179,6 @@ export class DrunkenEngine {
     this.usedForbiddenThisRound = false;
     this.cardsPlayedThisTurn = 0;
     this.pendingCardUid = null;
-    this.swapFirstGlassUid = null;
     this.freeRerolls = this.hasRelic('silver_opener') ? 1 : 0;
     this.trayCount = 0;
     this.goddessPickingUid = null;
@@ -201,9 +199,9 @@ export class DrunkenEngine {
     const picked: DrinkId[] = [];
 
     const lows = pool.filter((id) => DRINKS[id].proof <= 5);
-    const highs = pool.filter((id) => DRINKS[id].proof >= 15);
+    const highs = pool.filter((id) => DRINKS[id].proof >= 9);
     picked.push(lows[Math.floor(Math.random() * lows.length)] ?? 'water');
-    picked.push(highs[Math.floor(Math.random() * highs.length)] ?? 'hellfire');
+    picked.push(highs[Math.floor(Math.random() * highs.length)] ?? 'crimson');
     picked.push(pool[Math.floor(Math.random() * pool.length)]);
 
     const volatileBonus = this.hasCurse('curse_volatile') ? 3 : 0;
@@ -229,7 +227,6 @@ export class DrunkenEngine {
     this.goddessActionHint = '';
     this.goddessCounterUsedThisTray = false;
     this.pendingCardUid = null;
-    this.swapFirstGlassUid = null;
     this.phase = 'preview';
     this.onUpdate();
   }
@@ -300,7 +297,6 @@ export class DrunkenEngine {
     const def = TRICK_CARDS[card.cardId];
     if (def.drunkThreshold && this.playerDrunkPct < def.drunkThreshold) return false;
     const unconsumed = this.glasses.filter((g) => !g.consumed).length;
-    if (def.needsTwoGlasses && unconsumed < 2) return false;
     if (def.needsGlassTarget && unconsumed < 1) return false;
     return true;
   }
@@ -309,7 +305,6 @@ export class DrunkenEngine {
     if (this.phase !== 'player_turn') return;
     if (this.pendingCardUid === uid) {
       this.pendingCardUid = null;
-      this.swapFirstGlassUid = null;
       this.onUpdate();
       return;
     }
@@ -318,15 +313,14 @@ export class DrunkenEngine {
     if (!card || !this.canPlayCard(card)) return;
     const def = TRICK_CARDS[card.cardId];
 
-    if (def.needsGlassTarget || def.needsTwoGlasses) {
+    if (def.needsGlassTarget) {
       this.pendingCardUid = uid;
-      this.swapFirstGlassUid = null;
       this.audio.playClick();
       this.onUpdate();
       return;
     }
 
-    this.executeCard(card, null, null);
+    this.executeCard(card, null);
   }
 
   public clickGlass(glassUid: number): void {
@@ -340,25 +334,7 @@ export class DrunkenEngine {
         this.pendingCardUid = null;
         return;
       }
-      const def = TRICK_CARDS[card.cardId];
-      if (def.needsTwoGlasses) {
-        if (this.swapFirstGlassUid === null) {
-          this.swapFirstGlassUid = glassUid;
-          this.audio.playClick();
-          this.onUpdate();
-          return;
-        }
-        if (this.swapFirstGlassUid === glassUid) {
-          this.swapFirstGlassUid = null;
-          this.onUpdate();
-          return;
-        }
-        const first = this.glasses.find((g) => g.uid === this.swapFirstGlassUid) ?? null;
-        this.executeCard(card, first, glass);
-        return;
-      }
-
-      this.executeCard(card, glass, null);
+      this.executeCard(card, glass);
       return;
     }
 
@@ -367,12 +343,11 @@ export class DrunkenEngine {
     this.advanceAfterPlayerAction();
   }
 
-  private executeCard(card: HandCard, target1: GlassSlot | null, target2: GlassSlot | null): void {
+  private executeCard(card: HandCard, target1: GlassSlot | null): void {
     const def = TRICK_CARDS[card.cardId];
     const lv = this.getCardLevel(card.cardId);
     this.hand = this.hand.filter((c) => c.uid !== card.uid);
     this.pendingCardUid = null;
-    this.swapFirstGlassUid = null;
     this.cardsPlayedThisTurn++;
 
     if (this.cardsPlayedThisTurn >= 3) {
@@ -427,18 +402,6 @@ export class DrunkenEngine {
           );
           this.consumeGlass(target1, 'goddess');
           endedPlayerTurn = true;
-        }
-        break;
-      case 'swap_glass':
-        if (target1 && target2) {
-          const i1 = this.glasses.indexOf(target1);
-          const i2 = this.glasses.indexOf(target2);
-          if (i1 >= 0 && i2 >= 0) {
-            [this.glasses[i1], this.glasses[i2]] = [this.glasses[i2], this.glasses[i1]];
-          }
-          if (lv >= 2) target1.revealed = true;
-          if (lv >= 3) target2.revealed = true;
-          this.addLog(`【偷梁换柱 Lv.${lv}】两杯酒已互换位置！`, 'player');
         }
         break;
       case 'dilute':
@@ -501,17 +464,6 @@ export class DrunkenEngine {
         this.addLog(`【🩸血酒共饮 Lv.${lv}】转移 ${transfer}° 醉意给女神！`, 'danger');
         break;
       }
-      case 'abyss_raise':
-        if (target1) {
-          const mult = lv === 1 ? 2 : lv === 2 ? 2.5 : 3;
-          target1.multiplier *= mult;
-          target1.revealed = true;
-          target1.taggedBy = `x${Number(target1.multiplier.toFixed(1))}`;
-          this.addLog(`【🩸深渊加注 Lv.${lv}】【${DRINKS[target1.drinkId].name}】烈度 x${mult} 并强制女神饮下！！`, 'danger');
-          this.consumeGlass(target1, 'goddess');
-          endedPlayerTurn = true;
-        }
-        break;
       case 'soul_shatter': {
         for (const g of this.glasses) {
           if (!g.consumed) g.revealed = true;
@@ -519,6 +471,22 @@ export class DrunkenEngine {
         const mult = lv === 1 ? 1.3 : lv === 2 ? 1.45 : 1.65;
         this.goddessVulnMult = Math.max(this.goddessVulnMult, mult);
         this.addLog(`【🩸规则撕裂 Lv.${lv}】透视全场！女神本回合受到醉意 +${Math.round((mult - 1) * 100)}%！`, 'danger');
+        break;
+      }
+      case 'purge_curse': {
+        const removeCount = lv >= 3 ? 2 : 1;
+        const removed: string[] = [];
+        for (let i = 0; i < removeCount && this.activeCurses.length > 0; i++) {
+          const cid = this.activeCurses.shift()!;
+          removed.push(GODDESS_CURSES[cid].name);
+        }
+        const backlash = lv === 1 ? 6 : lv === 2 ? 11 : 16;
+        this.goddessDrunk += Math.round(backlash * this.goddessVulnMult);
+        this.goddessMood = 'flustered';
+        this.addLog(
+          `【✝️破诡圣印 Lv.${lv}】${removed.length > 0 ? `净化【${removed.join('、')}】并` : ''}反伤女神 +${backlash}° 醉意！`,
+          'gold'
+        );
         break;
       }
     }
@@ -569,6 +537,12 @@ export class DrunkenEngine {
 
       if (drinkDef.special === 'lust') {
         this.goddessDrunk += 4;
+      } else if (drinkDef.special === 'gluttony') {
+        addPlayerXp(this.save, 25);
+        this.addLog('【暴食深渊】触发特效，额外获得 +25 经验！', 'gold');
+      } else if (drinkDef.special === 'envy' && this.goddessDrunk < this.playerDrunk) {
+        this.goddessDrunk += 5;
+        this.addLog('【嫉妒苦艾】女神醉意低于你，令其额外 +5°！', 'gold');
       }
 
       if (delta >= 12) {
@@ -585,8 +559,14 @@ export class DrunkenEngine {
         delta >= 12 ? 'danger' : 'player'
       );
 
-      if (this.playerDrunk < this.playerMaxDrunk && drinkDef.grantCard) {
-        this.grantSpecificCard(drinkDef.grantCard);
+      // 3 Basic Drinks -> random Basic Card; 7 Sins -> exact corresponding Advanced Card!
+      if (this.playerDrunk < this.playerMaxDrunk) {
+        if (drinkDef.isSin && drinkDef.grantCard) {
+          this.grantSpecificCard(drinkDef.grantCard);
+        } else {
+          const randBasic = BASIC_CARD_POOL[Math.floor(Math.random() * BASIC_CARD_POOL.length)];
+          this.grantSpecificCard(randBasic);
+        }
       }
     } else {
       if (delta > 0) {
@@ -994,19 +974,9 @@ export class DrunkenEngine {
     if (this.save.coins < def.unlockCost) return false;
     this.save.coins -= def.unlockCost;
     this.save.unlockedDrinks.push(id);
-    this.checkSinAchievement();
-    persistDrunkenSave(this.save);
-    this.audio.playWin(false);
-    this.onUpdate();
-    return true;
-  }
-
-  public unlockExtraCard(id: TrickCardId): boolean {
-    const def = TRICK_CARDS[id];
-    if (!def.unlockCost || this.save.unlockedCards.includes(id)) return false;
-    if (this.save.coins < def.unlockCost) return false;
-    this.save.coins -= def.unlockCost;
-    this.save.unlockedCards.push(id);
+    if (def.grantCard && !this.save.unlockedCards.includes(def.grantCard)) {
+      this.save.unlockedCards.push(def.grantCard);
+    }
     this.checkSinAchievement();
     persistDrunkenSave(this.save);
     this.audio.playWin(false);
@@ -1030,8 +1000,7 @@ export class DrunkenEngine {
 
   private checkSinAchievement(): void {
     const sins = this.save.unlockedDrinks.filter((id) => DRINKS[id].isSin).length;
-    const extraCards = this.save.unlockedCards.filter((id) => Boolean(TRICK_CARDS[id].unlockCost)).length;
-    if (sins + extraCards >= 3) {
+    if (sins >= 3) {
       achievements.unlock('dg_sin_collector');
     }
   }

@@ -2,27 +2,29 @@ export type DrinkId =
   | 'water'
   | 'ale'
   | 'crimson'
-  | 'absinthe'
-  | 'hellfire'
   | 'sin_wrath'
   | 'sin_lust'
   | 'sin_sloth'
-  | 'sin_greed';
+  | 'sin_greed'
+  | 'sin_gluttony'
+  | 'sin_envy'
+  | 'sin_pride';
 
 export type TrickCardId =
+  // 5 Basic Cards
   | 'peek'
   | 'double_proof'
-  | 'force_feed'
-  | 'swap_glass'
   | 'dilute'
+  | 'force_feed'
   | 'sober_pill'
-  | 'shield'
+  // 7 Advanced Cards (1-to-1 with 7 Deadly Sins liquors)
+  | 'blood_toast'
   | 'double_gulp'
+  | 'shield'
   | 'steal_card'
   | 'amplify_all'
-  | 'blood_toast'
-  | 'abyss_raise'
-  | 'soul_shatter';
+  | 'soul_shatter'
+  | 'purge_curse';
 
 export type DrunkenModeId = 'free' | 'hell99';
 
@@ -69,12 +71,13 @@ export type GlassShape =
   | 'tumbler'
   | 'mug'
   | 'martini'
-  | 'tulip'
-  | 'rocks'
   | 'demon'
   | 'flute'
   | 'crystal'
-  | 'chalice';
+  | 'chalice'
+  | 'tankard'
+  | 'tulip'
+  | 'crown';
 
 export interface DrinkDef {
   id: DrinkId;
@@ -85,10 +88,10 @@ export interface DrinkDef {
   glow: string;
   shape: GlassShape;
   desc: string;
-  grantCard?: TrickCardId;
   isSin?: boolean;
+  grantCard?: TrickCardId; // For 7 Sins liquors; basic drinks grant a random basic card
   unlockCost?: number;
-  special?: 'wrath' | 'lust' | 'sloth' | 'greed';
+  special?: 'wrath' | 'lust' | 'sloth' | 'greed' | 'gluttony' | 'envy' | 'pride';
 }
 
 export interface TrickCardDef {
@@ -96,13 +99,12 @@ export interface TrickCardDef {
   name: string;
   enName: string;
   icon: string;
+  isBasic: boolean;
   category: 'intel' | 'boost' | 'control' | 'defense' | 'forbidden';
   needsGlassTarget?: boolean;
-  needsTwoGlasses?: boolean;
   drunkThreshold?: number;
   desc: string;
   levelDescs: [string, string, string];
-  unlockCost?: number;
 }
 
 export interface RelicDef {
