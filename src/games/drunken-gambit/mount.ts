@@ -398,12 +398,12 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         return `<span class="dg-curse-pill" title="${c.desc}">${c.icon} ${c.name}</span>`;
       })
       .join('');
-    const curseStep = ((engine.trayCount - 1) % 3) + 1;
+    const curseStep = engine.curseCounter;
     const canViewPouring = engine.phase !== 'preview' && !engine.hasCurse('curse_blur_roster');
     const roundBadge =
       engine.gameMode === 'hell99'
-        ? `🔥 地狱模式 第 ${engine.round}/${HELL_TARGET_ROUND} 轮 · 醺诡 ${curseStep}/3`
-        : `🍷 自由模式 第 ${engine.round} 轮 · 连胜 ${engine.streak} · 醺诡 ${curseStep}/3`;
+        ? `🔥 地狱模式 第 ${engine.round}/${HELL_TARGET_ROUND} 轮 · 醺诡 ${curseStep}/3${engine.slothPausedThisTray ? ' (已暂停)' : ''}`
+        : `🍷 自由模式 第 ${engine.round} 轮 · 连胜 ${engine.streak} · 醺诡 ${curseStep}/3${engine.slothPausedThisTray ? ' (已暂停)' : ''}`;
 
     return `
       <div class="dg-arena">
@@ -522,6 +522,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
                 <span class="dg-candles">${candlesHtml}</span>
               </div>
               <div class="dg-player-tags">
+                ${engine.goddessCounterBlocked ? '<span class="dg-status-tag">👑 君王威压（反制封印）</span>' : ''}
                 ${engine.playerShieldReduction > 0 ? `<span class="dg-status-tag safe">🛡️ 减伤 ${Math.round(engine.playerShieldReduction * 100)}%</span>` : ''}
                 ${engine.playerDrunkPct >= 50 ? '<span class="dg-status-tag danger">🩸 醉态禁术已解锁!</span>' : ''}
               </div>

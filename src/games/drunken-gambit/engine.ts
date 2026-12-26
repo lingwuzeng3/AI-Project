@@ -64,9 +64,12 @@ export class DrunkenEngine {
   public activeCurses: GoddessCurseId[] = [];
   public pendingCurse: GoddessCurseId | null = null;
 
-  public playerShieldReduction = 0; // 0, 0.5, 0.75, 1.0
+  public playerShieldReduction = 0; // 0, 0.4, 0.6, 0.8
   public goddessDoubleGulp = false;
   public goddessVulnMult = 1.0;
+  public goddessCounterBlocked = false;
+  public curseCounter = 0; // 0..3; pauses when Sloth is drunk!
+  public slothPausedThisTray = false;
   public freeRerolls = 0;
 
   public glasses: GlassSlot[] = [];
@@ -176,6 +179,9 @@ export class DrunkenEngine {
     this.playerShieldReduction = 0;
     this.goddessDoubleGulp = false;
     this.goddessVulnMult = 1.0;
+    this.goddessCounterBlocked = false;
+    this.curseCounter = 0;
+    this.slothPausedThisTray = false;
     this.usedForbiddenThisRound = false;
     this.cardsPlayedThisTurn = 0;
     this.pendingCardUid = null;
@@ -231,6 +237,8 @@ export class DrunkenEngine {
     this.goddessPickingUid = null;
     this.goddessActionHint = '';
     this.goddessCounterUsedThisTray = false;
+    this.goddessCounterBlocked = false;
+    this.slothPausedThisTray = false;
     this.pendingCardUid = null;
     this.phase = 'preview';
     this.onUpdate();
@@ -266,10 +274,16 @@ export class DrunkenEngine {
         g.revealed = false;
       }
       this.shuffleArray(this.glasses);
-      // Not guaranteed every tray: 50% chance to supplement 1 random basic card!
-      if (this.trayCount > 1 && !this.hasCurse('curse_no_basic') && Math.random() < 0.5) {
+      // Higher drunkenness -> higher probability to supplement a random basic card!
+      // <40%: 35%, 40~69%: 65%, >=70%: 95%
+      const basicDrawChance =
+        this.playerDrunkPct >= 70 ? 0.95 : this.playerDrunkPct >= 40 ? 0.65 : 0.35;
+      if (this.trayCount > 1 && !this.hasCurse('curse_no_basic') && Math.random() < basicDrawChance) {
         this.drawBasicCards(1);
-        this.addLog('本轮随机补充了 1 张基本酒诡卡！', 'info');
+        this.addLog(
+          `微醺直觉（补卡率 ${Math.round(basicDrawChance * 100)}%）：随机补充了 1 张基本卡！`,
+          'info'
+        );
       }
       this.cardsPlayedThisTurn = 0;
       this.phase = 'player_turn';
@@ -532,21 +546,50 @@ export class DrunkenEngine {
       this.drinksDrunkThisRound++;
       this.proofDrunkThisRound += Math.max(1, Math.abs(delta));
 
-      // Generous coin gain per drink!
-      const drinkCoins = 8 + (drinkDef.special === 'greed' ? 35 : 0);
+      // Generous coin gain per drink! (Greed gives +80 coins + 2 free rerolls!)
+      const drinkCoins = 8 + (drinkDef.special === 'greed' ? 80 : 0);
       this.save.coins += drinkCoins;
       persistDrunkenSave(this.save);
 
       if (drinkDef.special === 'wrath') {
-        this.goddessDrunk += 3;
+        for (const rem of this.glasses) {
+          if (!rem.consumed) {
+            rem.multiplier *= 2;
+            rem.proof += 10;
+            rem.taggedBy = `暴怒x${Number(rem.multiplier.toFixed(1))}`;
+          }
+        }
+        this.addLog('【暴怒 · 怒火焚烧】剩余未饮酒杯烈度 x2 并 +10°！！', 'gold');
       } else if (drinkDef.special === 'lust') {
-        this.goddessDrunk += 4;
+        const splash = Math.max(12, Math.round(this.goddessMaxDrunk * 0.1));
+        this.goddessDrunk += splash;
+        this.goddessVulnMult += 0.45;
+        this.addLog(`【色欲 · 绯梦魅惑】溅射女神 +${splash}° 醉意，且本回合易醉 +45%！`, 'gold');
+      } else if (drinkDef.special === 'sloth') {
+        const extraSober = Math.max(7, Math.round(this.playerMaxDrunk * 0.25) - 8);
+        this.playerDrunk = Math.max(0, this.playerDrunk - extraSober);
+        this.playerShieldReduction = Math.max(this.playerShieldReduction, 0.5);
+        this.slothPausedThisTray = true;
+        this.addLog('【怠惰 · 静谧沉眠】深度醒酒 25% 上限，暂停醺诡并获 50% 护盾！', 'player');
+      } else if (drinkDef.special === 'greed') {
+        this.freeRerolls += 2;
+        this.addLog('【贪婪 · 鎏金生财】获得 +80 金币与 +2 次免费换酒！', 'gold');
       } else if (drinkDef.special === 'gluttony') {
-        addPlayerXp(this.save, 30);
-        this.addLog('【暴食深渊】触发特效，额外获得 +30 经验！', 'gold');
-      } else if (drinkDef.special === 'envy' && this.goddessDrunk < this.playerDrunk) {
-        this.goddessDrunk += 5;
-        this.addLog('【嫉妒苦艾】女神醉意低于你，令其额外 +5°！', 'gold');
+        addPlayerXp(this.save, 60);
+        this.drawBasicCards(2);
+        this.addLog('【暴食 · 贪食连饮】额外 +60 XP 并 100% 再抽 2 张基本卡！', 'gold');
+      } else if (drinkDef.special === 'envy') {
+        const pRatio = this.playerDrunk / this.playerMaxDrunk;
+        const gRatio = this.goddessDrunk / this.goddessMaxDrunk;
+        if (gRatio < pRatio) {
+          const envyAdd = Math.max(18, Math.round((pRatio - gRatio) * this.goddessMaxDrunk * 0.6));
+          this.goddessDrunk += envyAdd;
+          this.addLog(`【嫉妒 · 嫉妒拉扯】按女神上限强行拉齐 60% 差值（+${envyAdd}°）！`, 'gold');
+        }
+      } else if (drinkDef.special === 'pride') {
+        this.goddessCounterBlocked = true;
+        this.goddessVulnMult += 0.5;
+        this.addLog('【傲慢 · 君王威压】封印醺儿一切反制技，且本回合女神易醉 +50%！', 'gold');
       }
 
       if (delta >= 12) {
@@ -581,9 +624,15 @@ export class DrunkenEngine {
       }
       this.goddessDrunk = Math.max(0, this.goddessDrunk + delta);
       if (drinkDef.special === 'wrath') {
-        this.playerDrunk += 3;
+        for (const rem of this.glasses) {
+          if (!rem.consumed) {
+            rem.multiplier *= 2;
+            rem.proof += 10;
+          }
+        }
+        this.addLog('【暴怒 · 怒火焚烧】女神引燃酒桌，剩余未饮酒杯烈度 x2 并 +10°！', 'danger');
       } else if (drinkDef.special === 'lust') {
-        this.playerDrunk += 4;
+        this.playerDrunk += 8;
       }
 
       if (delta >= 12) {
@@ -614,8 +663,12 @@ export class DrunkenEngine {
       this.onUpdate();
       setTimeout(() => {
         if (this.phase === 'shuffling') {
-          // Every 3 trays: Goddess proposes a single-turn negative debuff!
-          if (this.trayCount > 0 && this.trayCount % 3 === 0) {
+          if (!this.slothPausedThisTray) {
+            this.curseCounter++;
+          }
+          // Every 3 non-paused trays: Goddess proposes a single-turn negative debuff!
+          if (this.curseCounter >= 3) {
+            this.curseCounter = 0;
             this.pendingCurse =
               GODDESS_CURSE_LIST[Math.floor(Math.random() * GODDESS_CURSE_LIST.length)].id;
             this.goddessMood = 'yandere';
@@ -688,7 +741,11 @@ export class DrunkenEngine {
       return;
     }
 
-    if (!this.goddessCounterUsedThisTray && Math.random() < 0.28 + Math.min(0.25, this.round * 0.03)) {
+    if (
+      !this.goddessCounterBlocked &&
+      !this.goddessCounterUsedThisTray &&
+      Math.random() < 0.28 + Math.min(0.25, this.round * 0.03)
+    ) {
       this.goddessCounterUsedThisTray = true;
       const roll = Math.random();
       this.goddessSpeech = this.pickLine(GODDESS_LINES.goddessCounter);

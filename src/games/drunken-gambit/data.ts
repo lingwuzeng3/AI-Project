@@ -122,7 +122,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 50,
     special: 'wrath',
     grantCard: 'blood_toast',
-    desc: '15° 尖角恶魔圣杯，额外溅射对方 +3° · 饮用赠【🩸血酒共饮】。',
+    desc: '15° 怒火焚烧：剩余未饮酒杯烈度 x2 并 +10° · 赠【🩸血酒共饮】。',
   },
   sin_lust: {
     id: 'sin_lust',
@@ -136,7 +136,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 45,
     special: 'lust',
     grantCard: 'double_gulp',
-    desc: '9° 细长香槟笛杯，溅射对方 +4° · 饮用赠【🥂双杯连饮】。',
+    desc: '9° 绯梦魅惑：溅射对方上限 10%（≥12°）且本回合对方易醉 +45% · 赠【🥂双杯连饮】。',
   },
   sin_sloth: {
     id: 'sin_sloth',
@@ -150,7 +150,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 55,
     special: 'sloth',
     grantCard: 'shield',
-    desc: '-8° 菱形冰晶杯，奇迹醒酒 · 饮用赠【🛡️防醉屏障】。',
+    desc: '-8° 静谧沉眠：醒酒 25% 上限（≥15°）、暂停醺诡并获 50% 护盾 · 赠【🛡️防醉屏障】。',
   },
   sin_greed: {
     id: 'sin_greed',
@@ -164,7 +164,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 45,
     special: 'greed',
     grantCard: 'steal_card',
-    desc: '9° 宽口黄金圣杯，饮用 +35 金币 · 饮用赠【🃏袖里乾坤】。',
+    desc: '9° 鎏金生财：立刻 +80 金币且 +2 次免费换酒 · 赠【🃏袖里乾坤】。',
   },
   sin_gluttony: {
     id: 'sin_gluttony',
@@ -178,7 +178,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 55,
     special: 'gluttony',
     grantCard: 'amplify_all',
-    desc: '12° 双耳重型酒缸，额外 +30 XP · 饮用赠【🌋酒气升腾】。',
+    desc: '12° 贪食连饮：额外 +60 XP 且 100% 再抽 2 张基本卡 · 赠【🌋酒气升腾】。',
   },
   sin_envy: {
     id: 'sin_envy',
@@ -192,7 +192,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 60,
     special: 'envy',
     grantCard: 'soul_shatter',
-    desc: '15° 哥特郁金香杯，对方醉意低于你时 +5° · 饮用赠【⚡规则撕裂】。',
+    desc: '15° 嫉妒拉扯：对方醉意比例低于你时，按对方上限补足 60% 差值（≥18°）· 赠【⚡规则撕裂】。',
   },
   sin_pride: {
     id: 'sin_pride',
@@ -206,7 +206,7 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     unlockCost: 65,
     special: 'pride',
     grantCard: 'purge_curse',
-    desc: '16° 皇冠白兰地杯（最高基础烈度）· 饮用赠【✝️破诡圣印】。',
+    desc: '16° 君王威压：本回合封印醺儿反制技且令其易醉 +50% · 赠【✝️破诡圣印】。',
   },
 };
 
