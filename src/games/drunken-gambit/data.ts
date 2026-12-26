@@ -10,6 +10,30 @@ import {
   TrickCardId,
 } from './types';
 
+export const MAX_PLAYER_LEVEL = 20;
+export const MAX_CARD_LEVEL = 3;
+export const HELL_TARGET_ROUND = 99;
+
+export function getXpForLevel(level: number): number {
+  return 35 + level * 20;
+}
+
+export function getPlayerMaxDrunkByLevel(level: number): number {
+  return 55 + (level - 1) * 3;
+}
+
+export function getMaxHandByLevel(level: number): number {
+  return 3 + Math.floor(level / 4); // LV.1=3, LV.4=4, LV.8=5, LV.12=6, LV.16=7, LV.20=8
+}
+
+export function getMaxCandlesByLevel(level: number): number {
+  return 2 + Math.floor(level / 5); // LV.1=2, LV.5=3, LV.10=4, LV.15=5, LV.20=6
+}
+
+export function getCardUpgradeCost(currentLevel: number): number {
+  return currentLevel === 1 ? 35 : 60;
+}
+
 export const GODDESS_CURSES: Record<GoddessCurseId, GoddessCurseDef> = {
   curse_heavy_hand: {
     id: 'curse_heavy_hand',
@@ -33,7 +57,7 @@ export const GODDESS_CURSES: Record<GoddessCurseId, GoddessCurseDef> = {
     id: 'curse_no_basic',
     name: '断供契约',
     icon: '🚫',
-    desc: '每轮不再自动补充随机基本卡（仅靠喝酒获卡）。',
+    desc: '每轮不再随机补充基本卡（仅靠喝酒获卡）。',
   },
   curse_volatile: {
     id: 'curse_volatile',
@@ -59,7 +83,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 1,
     color: '#93c5fd',
     glow: 'rgba(147, 197, 253, 0.45)',
-    desc: '1° 清冽泉水，几乎无醉意。饮用赠【透视之眼】。',
+    shape: 'tumbler',
+    desc: '1° 清冽泉水，直筒水晶杯。饮用赠【透视之眼】。',
     grantCard: 'peek',
   },
   ale: {
@@ -69,7 +94,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 5,
     color: '#d97706',
     glow: 'rgba(217, 119, 6, 0.45)',
-    desc: '5° 低度麦酒。饮用赠【防醉屏障】。',
+    shape: 'mug',
+    desc: '5° 低度麦酒，厚重啤酒大扎杯。饮用赠【防醉屏障】。',
     grantCard: 'shield',
   },
   crimson: {
@@ -79,7 +105,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 9,
     color: '#e11d48',
     glow: 'rgba(225, 29, 72, 0.5)',
-    desc: '9° 经典鸡尾酒。饮用赠【强行劝酒】。',
+    shape: 'martini',
+    desc: '9° 鸡尾酒，经典三角马提尼杯。饮用赠【强行劝酒】。',
     grantCard: 'force_feed',
   },
   absinthe: {
@@ -89,7 +116,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 15,
     color: '#10b981',
     glow: 'rgba(16, 185, 129, 0.5)',
-    desc: '15° 高度烈酒！饮用赠【灵魂窥探】。',
+    shape: 'tulip',
+    desc: '15° 高度苦艾，哥特郁金香杯。饮用赠【灵魂窥探】。',
     grantCard: 'scan_all',
   },
   hellfire: {
@@ -99,10 +127,10 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 15,
     color: '#ff2442',
     glow: 'rgba(255, 36, 66, 0.65)',
-    desc: '15° 灼热烈酒！饮用赠禁术【血酒共饮】。',
+    shape: 'rocks',
+    desc: '15° 灼热烈酒，厚底威士忌方杯。饮用赠禁术【血酒共饮】。',
     grantCard: 'blood_toast',
   },
-  // Unlockable Seven Deadly Sins Liquors
   sin_wrath: {
     id: 'sin_wrath',
     name: '【暴怒】狱火烈酿',
@@ -110,10 +138,11 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 18,
     color: '#ff4500',
     glow: 'rgba(255, 69, 0, 0.7)',
-    desc: '18° 七宗罪烈酒！饮用赠禁术【深渊加注】。',
+    shape: 'demon',
+    desc: '18° 尖角恶魔圣杯！饮用赠禁术【深渊加注】。',
     grantCard: 'abyss_raise',
     isSin: true,
-    unlockCost: 90,
+    unlockCost: 65,
     special: 'wrath',
   },
   sin_lust: {
@@ -123,10 +152,11 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 9,
     color: '#ec4899',
     glow: 'rgba(236, 72, 153, 0.6)',
-    desc: '9° 溅射对方 +4° 醉意。饮用赠【双杯连饮】。',
+    shape: 'flute',
+    desc: '9° 细长香槟笛杯，溅射对方 +4°。饮用赠【双杯连饮】。',
     grantCard: 'double_gulp',
     isSin: true,
-    unlockCost: 75,
+    unlockCost: 55,
     special: 'lust',
   },
   sin_sloth: {
@@ -136,10 +166,11 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: -8,
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.6)',
-    desc: '-8° 醒酒神露！饮用赠禁术【规则撕裂】。',
+    shape: 'crystal',
+    desc: '-8° 菱形冰晶杯，奇迹醒酒！饮用赠禁术【规则撕裂】。',
     grantCard: 'soul_shatter',
     isSin: true,
-    unlockCost: 85,
+    unlockCost: 60,
     special: 'sloth',
   },
   sin_greed: {
@@ -149,10 +180,11 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 9,
     color: '#fbbf24',
     glow: 'rgba(251, 191, 36, 0.65)',
-    desc: '9° 饮用得 +25 金币。饮用赠【酒气升腾】。',
+    shape: 'chalice',
+    desc: '9° 宽口黄金圣杯，饮用得 +35 金币！饮用赠【酒气升腾】。',
     grantCard: 'amplify_all',
     isSin: true,
-    unlockCost: 70,
+    unlockCost: 50,
     special: 'greed',
   },
 };
@@ -165,7 +197,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '👁️',
     category: 'intel',
     needsGlassTarget: true,
-    desc: '查验指定 1 杯酒的真实度数与效果。',
+    desc: '查验指定酒杯的真实酒名与度数。',
+    levelDescs: [
+      '查验指定 1 杯酒的真实酒名与度数。',
+      '查验指定 1 杯酒；若度数 ≥9°，额外使其 +3°！',
+      '查验指定 1 杯酒，并同时随机揭示另 1 杯未知酒！',
+    ],
   },
   scan_all: {
     id: 'scan_all',
@@ -173,7 +210,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     enName: 'SOUL SCAN',
     icon: '🔮',
     category: 'intel',
-    desc: '随机揭示场上最多 2 杯未知酒的度数。',
+    desc: '随机揭示场上未知酒液。',
+    levelDescs: [
+      '随机揭示场上 1 杯未知酒液。',
+      '随机揭示场上最多 2 杯未知酒液。',
+      '直接透视全场所有 3 杯酒液！',
+    ],
   },
   double_proof: {
     id: 'double_proof',
@@ -182,7 +224,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🔥',
     category: 'boost',
     needsGlassTarget: true,
-    desc: '指定 1 杯酒，揭示其酒名与度数，并使本轮烈度翻倍（x2）！',
+    desc: '揭示指定 1 杯酒并大幅放大其烈度倍率！',
+    levelDescs: [
+      '揭示指定 1 杯酒，本轮烈度 x2！',
+      '揭示指定 1 杯酒，本轮烈度 x2.5！',
+      '揭示指定 1 杯酒，本轮烈度 x3！',
+    ],
   },
   force_feed: {
     id: 'force_feed',
@@ -191,7 +238,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🍷',
     category: 'control',
     needsGlassTarget: true,
-    desc: '跳过自己选杯，直接强迫女神喝下指定的 1 杯酒！',
+    desc: '跳过自己选杯，直接强迫女神喝下指定酒杯！',
+    levelDescs: [
+      '强迫女神立刻饮下指定的 1 杯酒。',
+      '强迫女神饮下指定酒杯，并额外附加 +4° 醉意！',
+      '强迫女神饮下指定酒杯，并额外附加 +9° 醉意！',
+    ],
   },
   swap_glass: {
     id: 'swap_glass',
@@ -200,7 +252,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🔀',
     category: 'control',
     needsTwoGlasses: true,
-    desc: '交换场上任意 2 杯酒的位置并重置女神锁定。',
+    desc: '交换场上任意 2 杯酒的位置。',
+    levelDescs: [
+      '交换场上任意 2 杯酒的位置。',
+      '交换 2 杯酒的位置，并揭示其中第 1 杯！',
+      '交换 2 杯酒的位置，并同时揭示这两杯酒！',
+    ],
   },
   dilute: {
     id: 'dilute',
@@ -209,7 +266,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🧊',
     category: 'defense',
     needsGlassTarget: true,
-    desc: '指定 1 杯酒，揭示其酒名与度数，并将其烈度减半！',
+    desc: '揭示指定 1 杯酒并降低其度数。',
+    levelDescs: [
+      '揭示指定 1 杯酒，将其烈度减半（50%）。',
+      '揭示指定 1 杯酒，将其烈度降至 25%！',
+      '揭示指定 1 杯酒，将其彻底稀释为 0° 清水！',
+    ],
   },
   sober_pill: {
     id: 'sober_pill',
@@ -217,7 +279,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     enName: 'SOBER CHARM',
     icon: '💊',
     category: 'defense',
-    desc: '立刻降低自身 8° 醉意值。',
+    desc: '立刻降低自身醉意值。',
+    levelDescs: [
+      '立刻降低自身 8° 醉意。',
+      '立刻降低自身 14° 醉意。',
+      '立刻降低自身 22° 醉意！',
+    ],
   },
   shield: {
     id: 'shield',
@@ -225,7 +292,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     enName: 'VELVET SHIELD',
     icon: '🛡️',
     category: 'defense',
-    desc: '本回合自身下次饮酒受到的醉意减半。',
+    desc: '本回合自身下次饮酒受到的醉意大幅减免。',
+    levelDescs: [
+      '本回合下次饮酒醉意减免 50%。',
+      '本回合下次饮酒醉意减免 75%！',
+      '本回合下次饮酒完全免疫 100% 醉意！',
+    ],
   },
   double_gulp: {
     id: 'double_gulp',
@@ -234,7 +306,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🥂',
     category: 'control',
     desc: '女神本回合必须连续喝下 2 杯酒！',
-    unlockCost: 65,
+    levelDescs: [
+      '女神本回合必须连续喝下 2 杯酒。',
+      '女神连喝 2 杯，且本回合易醉 +20%！',
+      '女神连喝 2 杯，且本回合易醉 +40%！',
+    ],
+    unlockCost: 45,
   },
   steal_card: {
     id: 'steal_card',
@@ -242,7 +319,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     enName: 'SLEIGHT OF HAND',
     icon: '🃏',
     category: 'intel',
-    desc: '立即额外抽取 2 张酒诡卡。',
+    desc: '立即额外抽取随机基本卡。',
+    levelDescs: [
+      '立即额外抽取 1 张随机基本卡。',
+      '立即额外抽取 2 张随机基本卡。',
+      '立即额外抽取 3 张随机基本卡！',
+    ],
   },
   amplify_all: {
     id: 'amplify_all',
@@ -250,10 +332,14 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     enName: 'INTOXICATE ALL',
     icon: '🌋',
     category: 'boost',
-    desc: '场上所有未饮酒杯基础度数 +4°。',
-    unlockCost: 60,
+    desc: '提升场上所有未饮酒杯的基础度数。',
+    levelDescs: [
+      '场上所有未饮酒杯基础度数 +4°。',
+      '场上所有未饮酒杯基础度数 +7°。',
+      '场上所有未饮酒杯基础度数 +11°！',
+    ],
+    unlockCost: 45,
   },
-  // Forbidden Cards (Drunk >= 50%)
   blood_toast: {
     id: 'blood_toast',
     name: '血酒共饮',
@@ -261,7 +347,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '🩸',
     category: 'forbidden',
     drunkThreshold: 50,
-    desc: '【禁术 · 醉意≥50%】将自身当前醉意的 25% 直接转移给女神！',
+    desc: '【禁术 · 醉意≥50%】将自身部分醉意直接转移给女神！',
+    levelDescs: [
+      '【禁术≥50%】转移自身当前醉意的 25% 给女神！',
+      '【禁术≥50%】转移自身当前醉意的 35% 给女神！',
+      '【禁术≥50%】转移自身当前醉意的 45% 给女神！',
+    ],
   },
   abyss_raise: {
     id: 'abyss_raise',
@@ -271,8 +362,13 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     category: 'forbidden',
     needsGlassTarget: true,
     drunkThreshold: 50,
-    desc: '【禁术 · 醉意≥50%】指定 1 杯酒烈度 x3，并立即强迫女神饮下！',
-    unlockCost: 80,
+    desc: '【禁术 · 醉意≥50%】指定 1 杯酒大幅增倍并强制女神饮下！',
+    levelDescs: [
+      '【禁术≥50%】揭示指定酒杯，烈度 x3 并强制女神饮下！',
+      '【禁术≥50%】揭示指定酒杯，烈度 x4 并强制女神饮下！',
+      '【禁术≥50%】揭示指定酒杯，烈度 x5 并强制女神饮下！',
+    ],
+    unlockCost: 55,
   },
   soul_shatter: {
     id: 'soul_shatter',
@@ -281,7 +377,12 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '⚡',
     category: 'forbidden',
     drunkThreshold: 50,
-    desc: '【禁术 · 醉意≥50%】透视全场所有酒杯，且女神本回合受到醉意 +50%！',
+    desc: '【禁术 · 醉意≥50%】透视全场并大幅提升女神易醉倍率！',
+    levelDescs: [
+      '【禁术≥50%】透视全场，本回合女神受到醉意 +50%！',
+      '【禁术≥50%】透视全场，本回合女神受到醉意 +75%！',
+      '【禁术≥50%】透视全场，本回合女神受到醉意 +100%（翻倍）！',
+    ],
   },
 };
 
@@ -290,22 +391,22 @@ export const RELICS: RelicDef[] = [
     id: 'silver_opener',
     name: '白银开瓶器',
     icon: '🗝️',
-    cost: 100,
-    desc: '每轮开始获得 +1 次免费重调酒单，且开局多抽 1 张酒诡卡。',
+    unlockLevel: 5,
+    desc: '【LV.5 解锁】每轮 +1 次免费换酒，且开局多抽 1 张基本卡。',
   },
   {
     id: 'golden_chalice',
     name: '黄金圣杯',
     icon: '🏆',
-    cost: 140,
-    desc: '超醉斩杀门槛放宽至 +12°，且每次超醉额外奖励 +45 金币。',
+    unlockLevel: 10,
+    desc: '【LV.10 解锁】超醉门槛放宽至 +8°，且每次超醉额外 +50 金币。',
   },
   {
     id: 'goddess_shard',
     name: '女神残魂',
     icon: '💎',
-    cost: 180,
-    desc: '自身醉意上限永久 +15°；集齐三件秘宝后超醉击败女神将触发真结局！',
+    unlockLevel: 15,
+    desc: '【LV.15 解锁】集齐三秘宝后超醉击败女神即可触发真结局！',
   },
 ];
 
@@ -316,7 +417,7 @@ export const ENDINGS: Record<EndingId, EndingDef> = {
     title: '微醺逃生',
     badge: 'NORMAL ENDING',
     color: '#fbbf24',
-    hint: '连续灌翻酒馆女神 3 轮后选择推门离开。',
+    hint: '自由模式连续灌翻酒馆女神 3 轮后选择推门离开。',
     epilogue: '绯月·醺儿趴在暗红吧台上含糊地喊着你的名字。你趁着夜色推开万魔殿的大门，保住了自己的灵魂与清醒。',
   },
   end_overdrunk: {
@@ -334,7 +435,7 @@ export const ENDINGS: Record<EndingId, EndingDef> = {
     title: '破晓：酒神臣服',
     badge: 'TRUE ENDING',
     color: '#ffd23f',
-    hint: '集齐全部 3 件地狱秘宝，并在决胜轮以「超醉斩杀」击败女神。',
+    hint: '达到 LV.15 集齐三秘宝，并以「超醉斩杀」击败女神（或通关 99 轮地狱模式）。',
     epilogue: '三件秘宝共鸣出金色辉光，粉碎了万魔殿的永恒诅咒。绯月·醺儿红着脸递上酒馆钥匙：“好吧……以后这间酒馆，还有我，都归你管了。”',
   },
   end_blackout: {
@@ -392,18 +493,37 @@ export const BASE_UNLOCKED_CARDS: TrickCardId[] = [
   'soul_shatter',
 ];
 
+export function getDefaultCardLevels(): Record<TrickCardId, number> {
+  return {
+    peek: 1,
+    scan_all: 1,
+    double_proof: 1,
+    force_feed: 1,
+    swap_glass: 1,
+    dilute: 1,
+    sober_pill: 1,
+    shield: 1,
+    double_gulp: 1,
+    steal_card: 1,
+    amplify_all: 1,
+    blood_toast: 1,
+    abyss_raise: 1,
+    soul_shatter: 1,
+  };
+}
+
 export const GODDESS_LINES = {
   intro: [
     '欢迎来到万魔殿～今晚不把我灌醉，你可别想走出这扇门哦。',
     '呵呵，又来送上门的酒鬼了？先看看今晚的酒单吧～',
-    '来吧，猜猜哪杯是水，哪杯能让你立刻断片？',
+    '来吧，猜猜哪杯是清泉，哪杯能让你立刻断片？',
   ],
   shuffle: [
     '看好了吗？我要开始洗杯子咯～眼睛别眨！',
     '叮铃哐啷～现在你还能分清哪杯是烈焰伏特加吗？',
   ],
   playerSafe: [
-    '切，运气不错嘛，居然挑到了清水。',
+    '切，运气不错嘛，居然挑到了低度酒。',
     '哼，这么点度数可不够看哦。',
   ],
   playerHeavy: [

@@ -1,10 +1,25 @@
 import './drunken.css';
 import { achievements } from '../../hub/achievements';
 import { TavernAudio } from './audio';
-import { DRINKS, ENDING_LIST, ENDINGS, GODDESS_CURSES, RELICS, TRICK_CARDS } from './data';
+import {
+  DRINKS,
+  ENDING_LIST,
+  ENDINGS,
+  getCardUpgradeCost,
+  getMaxCandlesByLevel,
+  getMaxHandByLevel,
+  getPlayerMaxDrunkByLevel,
+  getXpForLevel,
+  GODDESS_CURSES,
+  HELL_TARGET_ROUND,
+  MAX_CARD_LEVEL,
+  MAX_PLAYER_LEVEL,
+  RELICS,
+  TRICK_CARDS,
+} from './data';
 import { DrunkenEngine } from './engine';
 import { loadDrunkenSave, persistDrunkenSave } from './save';
-import { DrinkId, GlassSlot, GoddessMood, TrickCardId } from './types';
+import { DrinkId, DrunkenModeId, GlassSlot, GoddessMood, TrickCardId } from './types';
 
 function renderGoddessSvg(mood: GoddessMood): string {
   const blushOpacity = mood === 'smug' ? 0.15 : mood === 'tipsy' ? 0.55 : 0.9;
@@ -42,16 +57,11 @@ function renderGoddessSvg(mood: GoddessMood): string {
 
   return `
     <svg viewBox="0 0 120 110" class="dg-goddess-svg" aria-label="酒馆女神">
-      <!-- Horns -->
       <path d="M30 34 C18 18, 22 6, 38 14 C34 22, 36 28, 42 32 Z" fill="#9f1239" stroke="#fbbf24" stroke-width="1.5"/>
       <path d="M90 34 C102 18, 98 6, 82 14 C86 22, 84 28, 78 32 Z" fill="#9f1239" stroke="#fbbf24" stroke-width="1.5"/>
-      <!-- Hair back -->
       <path d="M22 46 Q20 96 34 102 L86 102 Q100 96 98 46 Q94 18 60 18 Q26 18 22 46 Z" fill="#3b0722"/>
-      <!-- Face -->
       <ellipse cx="60" cy="58" rx="28" ry="30" fill="#fde8e8"/>
-      <!-- Bangs -->
       <path d="M30 46 Q42 26 60 32 Q78 26 90 46 Q78 36 60 40 Q42 36 30 46 Z" fill="#4c0519"/>
-      <!-- Blush -->
       <ellipse cx="39" cy="64" rx="7" ry="4" fill="#fb7185" opacity="${blushOpacity}"/>
       <ellipse cx="81" cy="64" rx="7" ry="4" fill="#fb7185" opacity="${blushOpacity}"/>
       ${eyes}
@@ -61,21 +71,106 @@ function renderGoddessSvg(mood: GoddessMood): string {
 }
 
 function renderGlassSvg(glass: GlassSlot): string {
+  // Hidden glass: ALWAYS uniform mystery silhouette so shape never leaks drink type!
+  if (!glass.revealed && !glass.consumed) {
+    return `
+      <svg viewBox="0 0 80 100" class="dg-glass-svg">
+        <path d="M18 14 L62 14 L56 54 Q40 66 24 54 Z" fill="rgba(76,5,25,0.68)" stroke="#d4af37" stroke-width="2.2"/>
+        <line x1="40" y1="60" x2="40" y2="86" stroke="#d4af37" stroke-width="2.5"/>
+        <ellipse cx="40" cy="88" rx="18" ry="4" fill="none" stroke="#d4af37" stroke-width="2.2"/>
+        <text x="40" y="45" text-anchor="middle" fill="#fbbf24" font-size="22" font-weight="900">?</text>
+      </svg>
+    `;
+  }
+
   const drink = DRINKS[glass.drinkId];
-  const liquidColor = glass.consumed ? 'transparent' : glass.revealed ? drink.color : '#4c0519';
-  return `
-    <svg viewBox="0 0 80 100" class="dg-glass-svg">
-      <path d="M18 14 L62 14 L56 54 Q40 66 24 54 Z" fill="rgba(255,255,255,0.06)" stroke="#d4af37" stroke-width="2.2"/>
-      ${
-        !glass.consumed
-          ? `<path d="M21 26 L59 26 L54 52 Q40 62 26 52 Z" fill="${liquidColor}" opacity="${glass.revealed ? 0.88 : 0.65}"/>`
-          : ''
-      }
-      <line x1="40" y1="60" x2="40" y2="86" stroke="#d4af37" stroke-width="2.5"/>
-      <ellipse cx="40" cy="88" rx="18" ry="4" fill="none" stroke="#d4af37" stroke-width="2.2"/>
-      ${!glass.revealed && !glass.consumed ? `<text x="40" y="45" text-anchor="middle" fill="#fbbf24" font-size="20" font-weight="900">?</text>` : ''}
-    </svg>
-  `;
+  const fill = glass.consumed ? 'transparent' : drink.color;
+  const op = glass.consumed ? 0 : 0.88;
+
+  switch (drink.shape) {
+    case 'tumbler': // 直筒水晶水杯
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M22 14 L58 14 L54 88 L26 88 Z" fill="rgba(255,255,255,0.06)" stroke="#bae6fd" stroke-width="2.2"/>
+          <path d="M24 34 L56 34 L53 85 L27 85 Z" fill="${fill}" opacity="${op}"/>
+          ${!glass.consumed ? '<circle cx="35" cy="66" r="2.5" fill="#fff" opacity="0.7"/><circle cx="46" cy="52" r="2" fill="#fff" opacity="0.7"/>' : ''}
+        </svg>
+      `;
+    case 'mug': // 啤酒大扎杯
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M56 30 Q72 32 72 52 Q72 72 56 72" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+          <rect x="18" y="20" width="38" height="68" rx="5" fill="rgba(255,255,255,0.06)" stroke="#fbbf24" stroke-width="2.2"/>
+          <rect x="20" y="34" width="34" height="52" rx="3" fill="${fill}" opacity="${op}"/>
+          ${!glass.consumed ? '<path d="M18 28 Q26 16 37 22 Q48 15 56 28 Z" fill="#fef3c7" opacity="0.9"/>' : ''}
+        </svg>
+      `;
+    case 'martini': // 三角马提尼鸡尾酒杯
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <polygon points="10,16 70,16 40,54" fill="rgba(255,255,255,0.06)" stroke="#fda4af" stroke-width="2.2"/>
+          <polygon points="19,26 61,26 40,51" fill="${fill}" opacity="${op}"/>
+          ${!glass.consumed ? '<circle cx="48" cy="24" r="4.5" fill="#be123c" stroke="#fff" stroke-width="1"/>' : ''}
+          <line x1="40" y1="54" x2="40" y2="88" stroke="#fda4af" stroke-width="2.4"/>
+          <ellipse cx="40" cy="89" rx="18" ry="3.5" fill="none" stroke="#fda4af" stroke-width="2"/>
+        </svg>
+      `;
+    case 'tulip': // 苦艾郁金香杯
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M24 14 Q14 44 28 58 Q40 66 52 58 Q66 44 56 14 Z" fill="rgba(255,255,255,0.06)" stroke="#34d399" stroke-width="2.2"/>
+          <path d="M21 32 Q18 48 29 56 Q40 63 51 56 Q62 48 59 32 Z" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="62" x2="40" y2="86" stroke="#34d399" stroke-width="2.6"/>
+          <ellipse cx="40" cy="88" rx="17" ry="4" fill="none" stroke="#34d399" stroke-width="2"/>
+        </svg>
+      `;
+    case 'rocks': // 厚底威士忌烈酒方杯
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <rect x="16" y="28" width="48" height="58" rx="4" fill="rgba(255,255,255,0.06)" stroke="#ff6b81" stroke-width="2.4"/>
+          <rect x="19" y="42" width="42" height="34" fill="${fill}" opacity="${op}"/>
+          <rect x="16" y="76" width="48" height="10" rx="2" fill="rgba(255,255,255,0.16)" stroke="#ff6b81" stroke-width="1.5"/>
+          ${!glass.consumed ? '<rect x="30" y="48" width="14" height="14" transform="rotate(15 37 55)" fill="rgba(255,255,255,0.28)"/>' : ''}
+        </svg>
+      `;
+    case 'demon': // 尖角恶魔圣杯 (暴怒)
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M12 10 L26 22 L54 22 L68 10 L58 54 L40 64 L22 54 Z" fill="rgba(255,255,255,0.06)" stroke="#fb923c" stroke-width="2.2"/>
+          <path d="M24 30 L56 30 L52 52 L40 60 L28 52 Z" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="64" x2="40" y2="88" stroke="#fb923c" stroke-width="3"/>
+          <polygon points="22,90 58,90 40,82" fill="none" stroke="#fb923c" stroke-width="2"/>
+        </svg>
+      `;
+    case 'flute': // 细长香槟笛杯 (色欲)
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M29 10 L51 10 L47 58 Q40 64 33 58 Z" fill="rgba(255,255,255,0.06)" stroke="#f472b6" stroke-width="2.2"/>
+          <path d="M31 24 L49 24 L46 56 Q40 61 34 56 Z" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="61" x2="40" y2="89" stroke="#f472b6" stroke-width="2.2"/>
+          <ellipse cx="40" cy="90" rx="15" ry="3.5" fill="none" stroke="#f472b6" stroke-width="2"/>
+        </svg>
+      `;
+    case 'crystal': // 菱形冰晶杯 (怠惰)
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <polygon points="40,12 64,42 40,72 16,42" fill="rgba(255,255,255,0.07)" stroke="#7dd3fc" stroke-width="2.2"/>
+          <polygon points="40,26 57,44 40,66 23,44" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="72" x2="40" y2="88" stroke="#7dd3fc" stroke-width="2.4"/>
+          <ellipse cx="40" cy="89" rx="16" ry="3.5" fill="none" stroke="#7dd3fc" stroke-width="2"/>
+        </svg>
+      `;
+    case 'chalice': // 宽口黄金圣杯 (贪婪)
+    default:
+      return `
+        <svg viewBox="0 0 80 100" class="dg-glass-svg">
+          <path d="M14 16 L66 16 Q64 56 40 60 Q16 56 14 16 Z" fill="rgba(255,255,255,0.07)" stroke="#fbbf24" stroke-width="2.5"/>
+          <path d="M18 28 L62 28 Q60 53 40 57 Q20 53 18 28 Z" fill="${fill}" opacity="${op}"/>
+          <line x1="40" y1="60" x2="40" y2="86" stroke="#fbbf24" stroke-width="3.5"/>
+          <ellipse cx="40" cy="88" rx="20" ry="4.5" fill="rgba(251,191,36,0.22)" stroke="#fbbf24" stroke-width="2.2"/>
+        </svg>
+      `;
+  }
 }
 
 export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): () => void {
@@ -132,6 +227,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
 
   function renderTopBar(): string {
     const achProg = achievements.getProgress('drunken');
+    const xpNeed = save.level >= MAX_PLAYER_LEVEL ? 'MAX' : `${save.xp}/${getXpForLevel(save.level)}`;
     return `
       <header class="dg-topbar">
         <div class="dg-top-left">
@@ -140,7 +236,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         </div>
         <div class="dg-top-right">
           <span class="dg-pill gold">🪙 ${save.coins} 金币</span>
-          <span class="dg-pill">LV.${save.level}</span>
+          <span class="dg-pill">LV.${save.level}/${MAX_PLAYER_LEVEL} (${xpNeed})</span>
           <button class="dg-btn-ghost" data-act="open-rules">📜 规则</button>
           <button class="dg-btn-ghost" data-act="open-endings">📖 结局 ${save.unlockedEndings.length}/${ENDING_LIST.length}</button>
           <button class="dg-btn-ghost" data-act="open-ach">🏅 成就 ${achProg.unlocked}/${achProg.total}</button>
@@ -152,23 +248,40 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   }
 
   function renderTitle(): string {
+    const curMaxDrunk = getPlayerMaxDrunkByLevel(save.level);
+    const curMaxHand = getMaxHandByLevel(save.level);
+    const curMaxCandles = getMaxCandlesByLevel(save.level);
+
     return `
       <section class="dg-title-card">
         <div class="dg-title-portrait">${renderGoddessSvg('smug')}</div>
         <div class="dg-badge">PSYCHOLOGICAL CARD DRINKING DUEL</div>
         <h1 class="dg-title">酒馆女神的<span>酒诡</span></h1>
-        <p class="dg-subtitle">万魔殿暗黑赌桌 · 俄罗斯轮盘式拼酒 · 14 种酒诡卡心理博弈 · 6 重命运结局</p>
+        <p class="dg-subtitle">无论胜败喝酒皆可升级（最高 LV.20）· 金币专注换酒、解锁与升级卡牌（最高 LV.3）</p>
+
+        <div class="dg-mode-row">
+          <button class="dg-mode-card${save.selectedMode === 'free' ? ' selected' : ''}" data-select-mode="free">
+            <div class="dg-mode-head"><strong>🍷 自由模式</strong><span>FREE MODE</span></div>
+            <p>经典 1v1 心理博弈，第 3 轮起可推门结算 6 重结局，自由体验卡牌构筑。</p>
+          </button>
+          <button class="dg-mode-card hell${save.selectedMode === 'hell99' ? ' selected' : ''}" data-select-mode="hell99">
+            <div class="dg-mode-head"><strong>🔥 99 轮地狱模式</strong><span>HELL 99</span></div>
+            <p>醺儿醉意上限随轮数暴涨！打出<strong>超醉斩杀</strong>有 45% 概率直接<strong>跳过 10 轮</strong>，最高记录：第 ${save.bestHellRound}/99 轮。</p>
+          </button>
+        </div>
 
         <div class="dg-title-stats">
-          <div><span>最高连胜</span><strong>${save.bestStreak} 胜</strong></div>
-          <div><span>累计胜场</span><strong>${save.totalWins} 局</strong></div>
-          <div><span>超醉斩杀</span><strong>${save.totalOverdrunks} 次</strong></div>
-          <div><span>已获秘宝</span><strong>${save.relics.length} / ${RELICS.length}</strong></div>
+          <div><span>当前等级</span><strong>LV.${save.level} / ${MAX_PLAYER_LEVEL}</strong></div>
+          <div><span>醉意上限</span><strong>${curMaxDrunk}°</strong></div>
+          <div><span>手牌上限</span><strong>${curMaxHand} 张</strong></div>
+          <div><span>灵魂蜡烛</span><strong>${curMaxCandles} 根</strong></div>
         </div>
 
         <div class="dg-title-actions">
-          <button class="dg-btn-primary" data-act="start-run">🍷 踏入万魔殿 · 开始拼酒</button>
-          <button class="dg-btn-gold" data-act="open-bar-direct">🕯️ 暗黑吧台（局外强化/秘酒）</button>
+          <button class="dg-btn-primary" data-act="start-run">
+            ${save.selectedMode === 'hell99' ? '🔥 挑战 99 轮地狱模式' : '🍷 进入自由模式拼酒'}
+          </button>
+          <button class="dg-btn-gold" data-act="open-bar-direct">🕯️ 暗黑吧台（解锁秘酒 / 升级卡牌）</button>
         </div>
       </section>
     `;
@@ -183,7 +296,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       ? engine.hand.find((c) => c.uid === engine.pendingCardUid)
       : null;
     const targetHint = pendingCard
-      ? `正在施放【${TRICK_CARDS[pendingCard.cardId].name}】：${
+      ? `正在施放【${TRICK_CARDS[pendingCard.cardId].name} Lv.${engine.getCardLevel(pendingCard.cardId)}】：${
           TRICK_CARDS[pendingCard.cardId].needsTwoGlasses
             ? engine.swapFirstGlassUid
               ? '请选择第 2 个酒杯完成交换'
@@ -191,7 +304,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             : '请点击桌上的 1 个酒杯作为目标'
         }（再次点击卡牌可取消）`
       : engine.phase === 'preview'
-        ? '配酒阶段：先记住本轮酒单成分，可重调酒单或直接洗杯开始！'
+        ? '配酒阶段：先记住本轮 3 杯原酒与器型，可花金币换酒或直接洗杯！'
         : engine.phase === 'player_turn'
           ? '你的回合：可先打出任意「酒诡卡」布局，然后点击一杯酒饮下！'
           : engine.phase === 'goddess_turn' || engine.phase === 'shuffling'
@@ -232,7 +345,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             ${isGoddessPicking ? `<div class="dg-glass-tag pick">醺儿选中!</div>` : g.taggedBy ? `<div class="dg-glass-tag">${g.taggedBy}</div>` : ''}
             ${renderGlassSvg(g)}
             <div class="dg-glass-name">${g.consumed ? (g.consumedBy === 'player' ? '你已饮尽' : '女神已饮尽') : g.revealed ? drink.name : '未知酒液'}</div>
-            <div class="dg-glass-proof ${!g.consumed && g.revealed ? (effProof >= 20 ? 'lethal' : effProof <= 0 ? 'safe' : '') : ''}">
+            <div class="dg-glass-proof ${!g.consumed && g.revealed ? (effProof >= 15 ? 'lethal' : effProof <= 1 ? 'safe' : '') : ''}">
               ${g.consumed ? '—' : g.revealed ? `${effProof >= 0 ? '+' : ''}${effProof}°` : '???°'}
             </div>
             ${
@@ -248,6 +361,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
     const handHtml = engine.hand
       .map((c) => {
         const def = TRICK_CARDS[c.cardId];
+        const lv = engine.getCardLevel(c.cardId);
+        const lvDesc = def.levelDescs[lv - 1] ?? def.desc;
         const playable = engine.canPlayCard(c);
         const selected = engine.pendingCardUid === c.uid;
         const lockedByDrunk = Boolean(def.drunkThreshold && engine.playerDrunkPct < def.drunkThreshold);
@@ -256,14 +371,14 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             class="dg-card cat-${def.category}${selected ? ' selected' : ''}${playable ? '' : ' disabled'}"
             data-card="${c.uid}"
             ${playable ? '' : 'disabled'}
-            title="${def.desc}"
+            title="${lvDesc}"
           >
             <div class="dg-card-top">
               <span class="dg-card-icon">${def.icon}</span>
-              ${def.drunkThreshold ? `<span class="dg-card-req">醉≥${def.drunkThreshold}%</span>` : ''}
+              <span class="dg-card-lv">LV.${lv}</span>
             </div>
             <div class="dg-card-name">${def.name}</div>
-            <div class="dg-card-desc">${def.desc}</div>
+            <div class="dg-card-desc">${lvDesc}</div>
             ${lockedByDrunk ? `<div class="dg-card-lock">需自身醉意 ≥${def.drunkThreshold}%</div>` : ''}
           </button>
         `;
@@ -282,16 +397,19 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       .join('');
     const curseStep = ((engine.trayCount - 1) % 3) + 1;
     const canViewPouring = engine.phase !== 'preview' && !engine.hasCurse('curse_blur_roster');
+    const roundBadge =
+      engine.gameMode === 'hell99'
+        ? `🔥 地狱模式 第 ${engine.round}/${HELL_TARGET_ROUND} 轮 · 醺诡 ${curseStep}/3`
+        : `🍷 自由模式 第 ${engine.round} 轮 · 连胜 ${engine.streak} · 醺诡 ${curseStep}/3`;
 
     return `
       <div class="dg-arena">
-        <!-- Goddess Panel -->
         <div class="dg-goddess-panel">
           <div class="dg-goddess-avatar">${renderGoddessSvg(engine.goddessMood)}</div>
           <div class="dg-goddess-info">
             <div class="dg-goddess-head">
               <strong>绯月·醺儿 · 酒之女神</strong>
-              <span class="dg-round-tag">第 ${engine.round} 轮 · 连胜 ${engine.streak} · 醺诡进度 ${curseStep}/3</span>
+              <span class="dg-round-tag">${roundBadge}</span>
             </div>
             <div class="dg-speech">“${engine.goddessSpeech}”</div>
             <div class="dg-meter-row">
@@ -299,7 +417,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               <div class="dg-curse-list">
                 ${cursesHtml}
                 ${engine.goddessDoubleGulp ? '<span class="dg-status-tag">🥂 双杯连饮</span>' : ''}
-                ${engine.goddessVulnMult > 1 ? '<span class="dg-status-tag danger">⚡ 易醉 +50%</span>' : ''}
+                ${engine.goddessVulnMult > 1 ? `<span class="dg-status-tag danger">⚡ 易醉 +${Math.round((engine.goddessVulnMult - 1) * 100)}%</span>` : ''}
               </div>
             </div>
             <div class="dg-meter-track">
@@ -308,7 +426,6 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           </div>
         </div>
 
-        <!-- Center Velvet Table -->
         <div class="dg-table">
           <div class="dg-roster-wrap">
             <div class="dg-roster-top">
@@ -335,7 +452,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
                   <p>${GODDESS_CURSES[engine.pendingCurse].desc}</p>
                   <div class="dg-result-btns">
                     <button class="dg-btn-primary" data-act="accept-curse">接受规则（免费）</button>
-                    <button class="dg-btn-gold" data-act="reroll-curse" ${save.coins < 20 ? 'disabled' : ''}>🎲 花费 🪙 20 重掷规则</button>
+                    <button class="dg-btn-gold" data-act="reroll-curse" ${save.coins < 15 ? 'disabled' : ''}>🎲 花费 🪙 15 重掷规则</button>
                   </div>
                 </div>
               `
@@ -347,7 +464,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               ? `
                 <div class="dg-preview-actions">
                   <button class="dg-btn-gold" data-act="reroll-tray">
-                    🎲 重调酒单（${engine.freeRerolls > 0 ? `免费 x${engine.freeRerolls}` : '🪙 15'}）
+                    🎲 换酒重配（${engine.freeRerolls > 0 ? `免费 x${engine.freeRerolls}` : '🪙 10'}）
                   </button>
                   <button class="dg-btn-primary" data-act="begin-shuffle">🥃 记住酒单 · 开始洗杯！</button>
                 </div>
@@ -360,11 +477,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               ? `
                 <div class="dg-result-box win">
                   <h3>${engine.lastWinOverdrunk ? '💥 超醉斩杀！！OVERDRUNK KILL' : '🍷 灌醉成功！本轮获胜'}</h3>
-                  <p>获得 <strong>+${engine.lastWinRewardCoins} 金币</strong> · 当前积分 <strong>${engine.runScore}</strong></p>
+                  <p>
+                    获得 <strong>+${engine.lastWinRewardCoins} 金币</strong> · 饮酒转化 <strong>+${engine.lastXpGained} XP</strong>
+                    ${engine.lastLevelsGained > 0 ? ` · <strong style="color:#38bdf8">等级提升至 LV.${save.level}！</strong>` : ''}
+                    ${engine.lastWinSkippedTen ? `<br/><strong style="color:#fbbf24">⚡ 触发地狱超醉跃迁：下一轮将直接跳过 10 轮！</strong>` : ''}
+                  </p>
                   <div class="dg-result-btns">
-                    <button class="dg-btn-gold" data-act="go-bar">🕯️ 进入暗黑吧台（强化/下一轮）</button>
+                    <button class="dg-btn-gold" data-act="go-bar">🕯️ 进入暗黑吧台（升级卡牌 / 下一轮）</button>
                     ${
-                      engine.round >= 3
+                      engine.gameMode === 'free' && engine.round >= 3
                         ? `<button class="dg-btn-primary" data-act="claim-escape">🚪 见好就收 · 推门结算结局</button>`
                         : ''
                     }
@@ -379,7 +500,10 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               ? `
                 <div class="dg-result-box lose">
                   <h3>😵 断片倒下！灵魂蜡烛熄灭 1 根</h3>
-                  <p>剩余灵魂蜡烛：${engine.candles} 根。调整策略再来一轮！</p>
+                  <p>
+                    剩余灵魂蜡烛：${engine.candles} 根 · 饮酒转化 <strong>+${engine.lastXpGained} XP</strong>
+                    ${engine.lastLevelsGained > 0 ? ` · <strong style="color:#38bdf8">等级提升至 LV.${save.level}！</strong>` : ''}
+                  </p>
                   <button class="dg-btn-primary" data-act="retry-candle">🔥 重燃斗志 · 再战本轮</button>
                 </div>
               `
@@ -387,16 +511,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           }
         </div>
 
-        <!-- Player Panel + Hand + Log -->
         <div class="dg-bottom-grid">
           <div class="dg-player-panel">
             <div class="dg-player-head">
               <div>
-                <strong>你的状态</strong>
+                <strong>你的状态 (LV.${save.level})</strong>
                 <span class="dg-candles">${candlesHtml}</span>
               </div>
               <div class="dg-player-tags">
-                ${engine.playerShield ? '<span class="dg-status-tag safe">🛡️ 防醉减半</span>' : ''}
+                ${engine.playerShieldReduction > 0 ? `<span class="dg-status-tag safe">🛡️ 减伤 ${Math.round(engine.playerShieldReduction * 100)}%</span>` : ''}
                 ${engine.playerDrunkPct >= 50 ? '<span class="dg-status-tag danger">🩸 醉态禁术已解锁!</span>' : ''}
               </div>
             </div>
@@ -420,9 +543,6 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   }
 
   function renderDarkBar(): string {
-    const candleCost = 70 + save.maxCandlesBonus * 50;
-    const handCost = 65 + save.maxHandBonus * 45;
-
     const sinDrinks = (Object.keys(DRINKS) as DrinkId[])
       .filter((id) => DRINKS[id].isSin)
       .map((id) => {
@@ -447,8 +567,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         const owned = save.unlockedCards.includes(id);
         return `
           <div class="dg-shop-item${owned ? ' owned' : ''}">
-            <div class="dg-shop-head"><strong>${c.icon} ${c.name}</strong><span>酒诡卡</span></div>
-            <p>${c.desc}</p>
+            <div class="dg-shop-head"><strong>${c.icon} ${c.name}</strong><span>进阶卡</span></div>
+            <p>${c.levelDescs[0]}</p>
             <button class="dg-btn-gold" data-buy-card="${id}" ${owned || save.coins < (c.unlockCost ?? 999) ? 'disabled' : ''}>
               ${owned ? '已解锁 ✓' : `解锁 🪙 ${c.unlockCost}`}
             </button>
@@ -457,58 +577,64 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       })
       .join('');
 
+    const upgradeCardsHtml = save.unlockedCards
+      .map((id) => {
+        const c = TRICK_CARDS[id];
+        const lv = engine.getCardLevel(id);
+        const maxed = lv >= MAX_CARD_LEVEL;
+        const cost = getCardUpgradeCost(lv);
+        const nextDesc = maxed ? c.levelDescs[2] : c.levelDescs[lv];
+        return `
+          <div class="dg-shop-item${maxed ? ' owned' : ''}">
+            <div class="dg-shop-head"><strong>${c.icon} ${c.name}</strong><span>LV.${lv} / ${MAX_CARD_LEVEL}</span></div>
+            <p>${maxed ? `满级效果：${nextDesc}` : `下级效果：${nextDesc}`}</p>
+            <button class="dg-btn-gold" data-upgrade-card="${id}" ${maxed || save.coins < cost ? 'disabled' : ''}>
+              ${maxed ? '已满级 MAX' : `升级至 LV.${lv + 1} · 🪙 ${cost}`}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+
     const relicHtml = RELICS.map((r) => {
-      const owned = save.relics.includes(r.id);
+      const owned = save.level >= r.unlockLevel;
       return `
         <div class="dg-shop-item relic${owned ? ' owned' : ''}">
-          <div class="dg-shop-head"><strong>${r.icon} ${r.name}</strong><span>秘宝</span></div>
+          <div class="dg-shop-head"><strong>${r.icon} ${r.name}</strong><span>${owned ? '已激活 ✓' : `需 LV.${r.unlockLevel}`}</span></div>
           <p>${r.desc}</p>
-          <button class="dg-btn-gold" data-buy-relic="${r.id}" ${owned || save.coins < r.cost ? 'disabled' : ''}>
-            ${owned ? '已持有 ✓' : `购买 🪙 ${r.cost}`}
-          </button>
         </div>
       `;
     }).join('');
+
+    const nextRoundNum =
+      engine.gameMode === 'hell99' && engine.lastWinSkippedTen
+        ? Math.min(HELL_TARGET_ROUND, engine.round + 10)
+        : engine.round + 1;
 
     return `
       <section class="dg-bar-screen">
         <div class="dg-bar-header">
           <div>
             <h2>🕯️ 万魔殿暗黑吧台</h2>
-            <p>所有解锁与强化均永久继承 · 当前持有 <strong>🪙 ${save.coins} 金币</strong></p>
+            <p>金币仅用于换酒、解锁秘酒/卡牌与升级卡牌（LV.1→3）· 持有 <strong>🪙 ${save.coins} 金币</strong></p>
           </div>
           <div class="dg-bar-actions">
             ${
               engine.streak > 0
-                ? `<button class="dg-btn-primary" data-act="next-round">🍷 进入第 ${engine.round + 1} 轮拼酒</button>`
-                : `<button class="dg-btn-primary" data-act="start-run">🍷 开始新一局拼酒</button>`
+                ? `<button class="dg-btn-primary" data-act="next-round">🍷 进入第 ${nextRoundNum} 轮${engine.lastWinSkippedTen ? '（已跳10轮!）' : ''}</button>`
+                : `<button class="dg-btn-primary" data-act="start-run">🍷 开始拼酒</button>`
             }
             <button class="dg-btn-ghost" data-act="back-dg-title">返回酒馆首页</button>
           </div>
         </div>
 
-        <h3 class="dg-bar-sec">基础属性永久升级</h3>
-        <div class="dg-shop-grid">
-          <div class="dg-shop-item">
-            <div class="dg-shop-head"><strong>🕯️ 灵魂蜡烛上限</strong><span>${2 + save.maxCandlesBonus} / 5</span></div>
-            <p>永久增加每局拥有的残机蜡烛数量。</p>
-            <button class="dg-btn-gold" data-act="buy-candle" ${save.maxCandlesBonus >= 3 || save.coins < candleCost ? 'disabled' : ''}>
-              ${save.maxCandlesBonus >= 3 ? '已满级 MAX' : `升级 🪙 ${candleCost}`}
-            </button>
-          </div>
-          <div class="dg-shop-item">
-            <div class="dg-shop-head"><strong>🃏 手牌上限扩容</strong><span>${3 + save.maxHandBonus} / 6</span></div>
-            <p>永久增加可同时持有的酒诡卡数量，更易打出超醉 Combo。</p>
-            <button class="dg-btn-gold" data-act="buy-hand" ${save.maxHandBonus >= 3 || save.coins < handCost ? 'disabled' : ''}>
-              ${save.maxHandBonus >= 3 ? '已满级 MAX' : `升级 🪙 ${handCost}`}
-            </button>
-          </div>
-        </div>
+        <h3 class="dg-bar-sec">1. 酒诡卡升级（LV.1 → LV.3 质变强化）</h3>
+        <div class="dg-shop-grid">${upgradeCardsHtml}</div>
 
-        <h3 class="dg-bar-sec">七宗罪秘酒 & 进阶酒诡卡</h3>
+        <h3 class="dg-bar-sec">2. 解锁七宗罪秘酒 & 进阶酒诡卡</h3>
         <div class="dg-shop-grid">${sinDrinks}${extraCards}</div>
 
-        <h3 class="dg-bar-sec">地狱三大秘宝（集齐后超醉通关解锁真结局）</h3>
+        <h3 class="dg-bar-sec">3. 等级里程碑秘宝（喝酒升级自动解锁 · 当前 LV.${save.level}/${MAX_PLAYER_LEVEL}）</h3>
         <div class="dg-shop-grid">${relicHtml}</div>
       </section>
     `;
@@ -524,9 +650,9 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         <p class="dg-ending-epilogue">“${end.epilogue}”</p>
         <div class="dg-title-stats">
           <div><span>本局积分</span><strong>${engine.runScore}</strong></div>
-          <div><span>胜场连胜</span><strong>${engine.streak} 轮</strong></div>
-          <div><span>超醉次数</span><strong>${engine.runOverdrunks} 次</strong></div>
-          <div><span>已解锁结局</span><strong>${save.unlockedEndings.length}/${ENDING_LIST.length}</strong></div>
+          <div><span>抵达轮数</span><strong>第 ${engine.round} 轮</strong></div>
+          <div><span>饮酒经验</span><strong>+${engine.lastXpGained} XP</strong></div>
+          <div><span>当前等级</span><strong>LV.${save.level}/${MAX_PLAYER_LEVEL}</strong></div>
         </div>
         <div class="dg-title-actions">
           <button class="dg-btn-primary" data-act="start-run">🍷 再来一局</button>
@@ -571,7 +697,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
               <h3>🔍 本轮配酒阶段原酒一览（已洗牌打乱位置）</h3>
               <button class="dg-btn-ghost" data-act="close-modal">✕</button>
             </div>
-            <p class="dg-pouring-tip">以下为本轮配酒阶段生成的 3 杯原酒及其状态，可对照场上已透视/已饮酒杯进行排除推理。</p>
+            <p class="dg-pouring-tip">以下为本轮配酒阶段生成的 3 杯原酒及其器型与状态，可对照场上已透视/已饮酒杯排除推理。</p>
             <div class="dg-pouring-grid">${cards}</div>
           </div>
         </div>
@@ -581,13 +707,13 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       return `
         <div class="dg-modal-bg" data-act="close-modal">
           <div class="dg-modal" onclick="event.stopPropagation()">
-            <div class="dg-modal-head"><h3>📜 玩法与超醉斩杀规则</h3><button class="dg-btn-ghost" data-act="close-modal">✕</button></div>
+            <div class="dg-modal-head"><h3>📜 玩法与进阶机制</h3><button class="dg-btn-ghost" data-act="close-modal">✕</button></div>
             <ul class="dg-rules-list">
-              <li><strong>固定 3 选 2 拼酒：</strong>每轮固定配制 3 杯酒，你与女神共选出 2 杯饮用（剩余 1 杯展示后重配新酒单）。</li>
-              <li><strong>酒单状态备忘：</strong>洗杯后上方始终保留本轮 3 杯酒的成分清单与已饮状态，方便你结合透视进行排除推理。</li>
-              <li><strong>喝特定酒拿专属卡：</strong>每轮随机发放基本卡，而<strong>亲自喝下不同的酒会立刻获得对应专属特殊卡/禁术卡</strong>！</li>
-              <li><strong>改度数自动显形：</strong>使用【恶魔祝福 x2】或【冰块稀释 ÷2】指定某杯酒时，会同步揭示该杯的真实酒名与最新度数。</li>
-              <li><strong>超醉斩杀与处决：</strong>让女神醉意超出上限 <strong>≥ 15°</strong> 触发超醉斩杀特写演出与巨额金币奖励！</li>
+              <li><strong>双模式挑战：</strong>「自由模式」体验 6 重结局；「99 轮地狱模式」醺儿醉意上限逐轮攀升，打出<strong>超醉斩杀</strong>有 45% 概率跳过 10 轮！</li>
+              <li><strong>玩家等级（最高 LV.20）：</strong>无论胜败，喝下的酒都会转化为经验值！升级永久提高醉意上限（+3°/级）、手牌上限（每 4 级 +1）与蜡烛上限（每 5 级 +1）。</li>
+              <li><strong>卡牌升级（LV.1 → LV.3）：</strong>在暗黑吧台花费金币升级卡牌效果，如恶魔祝福可升至 x3、冰块稀释可直接清零、深渊加注高达 x5！</li>
+              <li><strong>固定 3 选 2 & 每 3 回合醺诡：</strong>每轮 3 杯选 2 喝，每 3 轮醺儿会抛出一条负面规则（可免费接受或花 15 金币重掷）。</li>
+              <li><strong>金币用途：</strong>喝酒与结算均可轻松获取金币，金币专用于换酒、重掷醺诡、解锁秘酒/卡牌与升级卡牌。</li>
             </ul>
           </div>
         </div>
@@ -628,11 +754,11 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       save.leaderboard.length === 0
         ? `<div class="dg-empty-lb">暂无酒桌战绩，先来一局把女神灌翻吧！</div>`
         : `<table class="dg-lb-table">
-            <thead><tr><th>排名</th><th>积分</th><th>连胜</th><th>超醉</th><th>结局</th><th>日期</th></tr></thead>
+            <thead><tr><th>排名</th><th>模式</th><th>积分</th><th>抵达轮数</th><th>超醉</th><th>结局</th><th>日期</th></tr></thead>
             <tbody>
               ${save.leaderboard
                 .map(
-                  (r, i) => `<tr><td>#${i + 1}</td><td class="gold">${r.score}</td><td>${r.wins}</td><td>${r.overdrunks}</td><td>${r.endingTitle}</td><td>${r.date}</td></tr>`
+                  (r, i) => `<tr><td>#${i + 1}</td><td>${r.mode === 'hell99' ? '🔥地狱99' : '🍷自由'}</td><td class="gold">${r.score}</td><td>第 ${r.maxRound} 轮</td><td>${r.overdrunks}</td><td>${r.endingTitle}</td><td>${r.date}</td></tr>`
                 )
                 .join('')}
             </tbody>
@@ -648,6 +774,16 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   }
 
   function bindDynamicEvents(): void {
+    root.querySelectorAll<HTMLElement>('[data-select-mode]').forEach((el) => {
+      el.addEventListener('click', () => {
+        audio.unlock();
+        audio.playClick();
+        save.selectedMode = el.dataset.selectMode as DrunkenModeId;
+        persistDrunkenSave(save);
+        render();
+      });
+    });
+
     root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
       el.addEventListener('click', (e) => {
         if (el.dataset.act === 'close-modal' && e.target !== el) return;
@@ -659,7 +795,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           onBackToHub();
         } else if (act === 'dismiss-cutin') {
           engine.dismissCutIn();
-        } else if (act === 'start-run') engine.startNewRun();
+        } else if (act === 'start-run') engine.startNewRun(save.selectedMode);
         else if (act === 'open-bar-direct') engine.enterDarkBar();
         else if (act === 'back-dg-title') {
           engine.phase = 'title';
@@ -670,8 +806,6 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         else if (act === 'next-round') engine.nextRoundFromBar();
         else if (act === 'claim-escape') engine.claimEscapeEnding();
         else if (act === 'retry-candle') engine.retryAfterCandleLoss();
-        else if (act === 'buy-candle') engine.buyCandleUpgrade();
-        else if (act === 'buy-hand') engine.buyHandUpgrade();
         else if (act === 'accept-curse') engine.acceptPendingCurse();
         else if (act === 'reroll-curse') engine.rerollPendingCurse();
         else if (act === 'open-pouring') {
@@ -721,8 +855,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
     root.querySelectorAll<HTMLElement>('[data-buy-card]').forEach((el) => {
       el.addEventListener('click', () => engine.unlockExtraCard(el.dataset.buyCard as TrickCardId));
     });
-    root.querySelectorAll<HTMLElement>('[data-buy-relic]').forEach((el) => {
-      el.addEventListener('click', () => engine.buyRelic(el.dataset.buyRelic as 'silver_opener' | 'golden_chalice' | 'goddess_shard'));
+    root.querySelectorAll<HTMLElement>('[data-upgrade-card]').forEach((el) => {
+      el.addEventListener('click', () => engine.upgradeCard(el.dataset.upgradeCard as TrickCardId));
     });
   }
 

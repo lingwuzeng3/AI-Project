@@ -25,6 +25,8 @@ export type TrickCardId =
   | 'abyss_raise'
   | 'soul_shatter';
 
+export type DrunkenModeId = 'free' | 'hell99';
+
 export type RelicId = 'silver_opener' | 'golden_chalice' | 'goddess_shard';
 
 export type EndingId =
@@ -54,25 +56,37 @@ export interface GoddessCurseDef {
 
 export type DuelPhase =
   | 'title'
-  | 'preview'       // Show drink composition, allow reroll
-  | 'shuffling'     // Animate cups shuffling
-  | 'player_turn'   // Player plays cards & picks a glass
-  | 'goddess_turn'  // Goddess plays counter-card & picks a glass
-  | 'curse_pick'    // Every 3 trays: Goddess proposes a debuff (accept or reroll with coins)
-  | 'round_win'     // Goddess passed out -> go to Dark Bar or Ending
-  | 'round_lose'    // Player passed out -> lose candle or Bad Ending
-  | 'bar'           // Interactive Dark Tavern Bar intermission
-  | 'ending';       // Ending CG & summary
+  | 'preview'
+  | 'shuffling'
+  | 'player_turn'
+  | 'goddess_turn'
+  | 'curse_pick'
+  | 'round_win'
+  | 'round_lose'
+  | 'bar'
+  | 'ending';
+
+export type GlassShape =
+  | 'tumbler'
+  | 'mug'
+  | 'martini'
+  | 'tulip'
+  | 'rocks'
+  | 'demon'
+  | 'flute'
+  | 'crystal'
+  | 'chalice';
 
 export interface DrinkDef {
   id: DrinkId;
   name: string;
   enName: string;
-  proof: number; // Can be negative for sobering drink
+  proof: number;
   color: string;
   glow: string;
+  shape: GlassShape;
   desc: string;
-  grantCard?: TrickCardId; // Mid/high & sin liquors grant their signature special card
+  grantCard?: TrickCardId;
   isSin?: boolean;
   unlockCost?: number;
   special?: 'wrath' | 'lust' | 'sloth' | 'greed';
@@ -86,8 +100,9 @@ export interface TrickCardDef {
   category: 'intel' | 'boost' | 'control' | 'defense' | 'forbidden';
   needsGlassTarget?: boolean;
   needsTwoGlasses?: boolean;
-  drunkThreshold?: number; // e.g. 50 means player drunkPct >= 50
+  drunkThreshold?: number;
   desc: string;
+  levelDescs: [string, string, string];
   unlockCost?: number;
 }
 
@@ -95,7 +110,7 @@ export interface RelicDef {
   id: RelicId;
   name: string;
   icon: string;
-  cost: number;
+  unlockLevel: number;
   desc: string;
 }
 
@@ -143,23 +158,25 @@ export interface HandCard {
 export interface DrunkenRunRecord {
   id: string;
   date: string;
+  mode: DrunkenModeId;
   score: number;
   wins: number;
+  maxRound: number;
   overdrunks: number;
   endingTitle: string;
 }
 
 export interface DrunkenSaveData {
   coins: number;
-  level: number;
+  level: number; // 1..20
   xp: number;
-  maxCandlesBonus: number; // 0..3
-  maxHandBonus: number;    // 0..3
+  selectedMode: DrunkenModeId;
   unlockedDrinks: DrinkId[];
   unlockedCards: TrickCardId[];
-  relics: RelicId[];
+  cardLevels: Record<TrickCardId, number>; // 1..3
   unlockedEndings: EndingId[];
   bestStreak: number;
+  bestHellRound: number;
   totalWins: number;
   totalOverdrunks: number;
   leaderboard: DrunkenRunRecord[];

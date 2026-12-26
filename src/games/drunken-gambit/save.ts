@@ -1,20 +1,27 @@
-import { BASE_UNLOCKED_CARDS, BASE_UNLOCKED_DRINKS } from './data';
+import {
+  BASE_UNLOCKED_CARDS,
+  BASE_UNLOCKED_DRINKS,
+  getDefaultCardLevels,
+  getXpForLevel,
+  MAX_PLAYER_LEVEL,
+} from './data';
 import { DrunkenRunRecord, DrunkenSaveData, EndingId } from './types';
 
-const STORAGE_KEY = 'drunken_gambit_save_v1';
+const STORAGE_KEY = 'drunken_gambit_save_v2';
+const LEGACY_KEY = 'drunken_gambit_save_v1';
 
 export function createDefaultDrunkenSave(): DrunkenSaveData {
   return {
-    coins: 40,
+    coins: 80,
     level: 1,
     xp: 0,
-    maxCandlesBonus: 0,
-    maxHandBonus: 0,
+    selectedMode: 'free',
     unlockedDrinks: [...BASE_UNLOCKED_DRINKS],
     unlockedCards: [...BASE_UNLOCKED_CARDS],
-    relics: [],
+    cardLevels: getDefaultCardLevels(),
     unlockedEndings: [],
     bestStreak: 0,
+    bestHellRound: 0,
     totalWins: 0,
     totalOverdrunks: 0,
     leaderboard: [],
@@ -26,17 +33,28 @@ export function createDefaultDrunkenSave(): DrunkenSaveData {
 export function loadDrunkenSave(): DrunkenSaveData {
   const def = createDefaultDrunkenSave();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
     if (!raw) return def;
     const parsed = JSON.parse(raw) as Partial<DrunkenSaveData>;
     return {
       ...def,
       ...parsed,
+      level: Math.max(1, Math.min(MAX_PLAYER_LEVEL, parsed.level ?? 1)),
+      selectedMode: parsed.selectedMode === 'hell99' ? 'hell99' : 'free',
       unlockedDrinks: Array.isArray(parsed.unlockedDrinks) ? parsed.unlockedDrinks : def.unlockedDrinks,
       unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : def.unlockedCards,
-      relics: Array.isArray(parsed.relics) ? parsed.relics : [],
+      cardLevels: {
+        ...def.cardLevels,
+        ...(parsed.cardLevels ?? {}),
+      },
       unlockedEndings: Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : [],
-      leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : [],
+      leaderboard: Array.isArray(parsed.leaderboard)
+        ? parsed.leaderboard.map((r) => ({
+            ...r,
+            mode: r.mode === 'hell99' ? 'hell99' : 'free',
+            maxRound: r.maxRound ?? r.wins ?? 1,
+          }))
+        : [],
     };
   } catch {
     return def;
@@ -49,6 +67,27 @@ export function persistDrunkenSave(data: DrunkenSaveData): void {
   } catch {
     // ignore
   }
+}
+
+export function addPlayerXp(data: DrunkenSaveData, xpGain: number): { levelsGained: number } {
+  if (xpGain <= 0 || data.level >= MAX_PLAYER_LEVEL) return { levelsGained: 0 };
+  let levelsGained = 0;
+  data.xp += xpGain;
+  while (data.level < MAX_PLAYER_LEVEL) {
+    const need = getXpForLevel(data.level);
+    if (data.xp >= need) {
+      data.xp -= need;
+      data.level++;
+      levelsGained++;
+    } else {
+      break;
+    }
+  }
+  if (data.level >= MAX_PLAYER_LEVEL) {
+    data.xp = 0;
+  }
+  persistDrunkenSave(data);
+  return { levelsGained };
 }
 
 export function unlockEnding(data: DrunkenSaveData, id: EndingId): boolean {
