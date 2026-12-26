@@ -56,7 +56,7 @@ export interface DrinkDef {
   color: string;
   glow: string;
   desc: string;
-  grantCard: TrickCardId; // Drinking this grants its signature special card!
+  grantCard?: TrickCardId; // Mid/high & sin liquors grant their signature special card
   isSin?: boolean;
   unlockCost?: number;
   special?: 'wrath' | 'lust' | 'sloth' | 'greed';

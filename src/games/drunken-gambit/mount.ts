@@ -194,20 +194,20 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         ? '配酒阶段：先记住本轮酒单成分，可重调酒单或直接洗杯开始！'
         : engine.phase === 'player_turn'
           ? '你的回合：可先打出任意「酒诡卡」布局，然后点击一杯酒饮下！'
-          : engine.phase === 'goddess_turn'
-            ? '绯月·醺儿正在思考并挑选酒杯……'
+          : engine.phase === 'goddess_turn' || engine.phase === 'shuffling'
+            ? engine.goddessActionHint || '绯月·醺儿正在审视桌上的酒杯……'
             : '';
 
     const rosterHtml = engine.trayRoster
       .map((item) => {
         const d = DRINKS[item.drinkId];
-        const card = TRICK_CARDS[d.grantCard];
+        const card = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
         return `
           <div class="dg-roster-chip${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
             <span class="dg-roster-dot"></span>
             <strong>${d.name}</strong>
             <span class="dg-roster-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</span>
-            <span class="dg-roster-grant">赠:${card.icon}${card.name}</span>
+            ${card ? `<span class="dg-roster-grant">赠:${card.icon}${card.name}</span>` : ''}
             ${item.consumed ? `<span class="dg-roster-by">${item.consumedBy === 'player' ? '你已饮' : '女神已饮'}</span>` : ''}
           </div>
         `;
@@ -217,25 +217,26 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
     const glassesHtml = engine.glasses
       .map((g, idx) => {
         const drink = DRINKS[g.drinkId];
-        const grantCard = TRICK_CARDS[drink.grantCard];
+        const grantCard = drink.grantCard ? TRICK_CARDS[drink.grantCard] : null;
         const effProof = Math.round(g.proof * g.multiplier);
         const isSwapFirst = engine.swapFirstGlassUid === g.uid;
+        const isGoddessPicking = engine.goddessPickingUid === g.uid;
         const selectable = engine.phase === 'player_turn' && !g.consumed;
         return `
           <button
-            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' ? ' shuffling' : ''}${isSwapFirst ? ' swap-selected' : ''}${pendingCard && selectable ? ' targetable' : ''}"
+            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' && !g.revealed ? ' shuffling' : ''}${isSwapFirst ? ' swap-selected' : ''}${isGoddessPicking ? ' goddess-picking' : ''}${pendingCard && selectable ? ' targetable' : ''}"
             data-glass="${g.uid}"
             ${selectable ? '' : 'disabled'}
           >
             <div class="dg-glass-idx">#${idx + 1}</div>
-            ${g.taggedBy ? `<div class="dg-glass-tag">${g.taggedBy}</div>` : ''}
+            ${isGoddessPicking ? `<div class="dg-glass-tag pick">醺儿选中!</div>` : g.taggedBy ? `<div class="dg-glass-tag">${g.taggedBy}</div>` : ''}
             ${renderGlassSvg(g)}
             <div class="dg-glass-name">${g.consumed ? (g.consumedBy === 'player' ? '你已饮尽' : '女神已饮尽') : g.revealed ? drink.name : '未知酒液'}</div>
-            <div class="dg-glass-proof ${effProof >= 40 ? 'lethal' : effProof <= 0 ? 'safe' : ''}">
+            <div class="dg-glass-proof ${effProof >= 20 ? 'lethal' : effProof <= 0 ? 'safe' : ''}">
               ${g.consumed ? '—' : g.revealed ? `${effProof >= 0 ? '+' : ''}${effProof}°` : '???°'}
             </div>
             ${
-              !g.consumed && g.revealed
+              !g.consumed && g.revealed && grantCard
                 ? `<div class="dg-glass-grant">赠 ${grantCard.icon}${grantCard.name}</div>`
                 : ''
             }
@@ -459,7 +460,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             </button>
           </div>
           <div class="dg-shop-item">
-            <div class="dg-shop-head"><strong>🃏 手牌上限扩容</strong><span>${4 + save.maxHandBonus} / 7</span></div>
+            <div class="dg-shop-head"><strong>🃏 手牌上限扩容</strong><span>${3 + save.maxHandBonus} / 6</span></div>
             <p>永久增加可同时持有的酒诡卡数量，更易打出超醉 Combo。</p>
             <button class="dg-btn-gold" data-act="buy-hand" ${save.maxHandBonus >= 3 || save.coins < handCost ? 'disabled' : ''}>
               ${save.maxHandBonus >= 3 ? '已满级 MAX' : `升级 🪙 ${handCost}`}

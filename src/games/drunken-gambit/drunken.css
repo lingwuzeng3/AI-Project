@@ -459,6 +459,18 @@
   box-shadow: 0 0 22px rgba(56, 189, 248, 0.65);
 }
 
+.dg-glass-card.goddess-picking {
+  border-color: #ff2442;
+  box-shadow: 0 0 28px rgba(255, 36, 66, 0.78);
+  transform: translateY(-6px) scale(1.04);
+}
+
+.dg-glass-tag.pick {
+  background: #ff2442;
+  color: #fff;
+  animation: dgCutInFlash 0.3s ease-out;
+}
+
 .dg-glass-card.consumed {
   opacity: 0.35;
   cursor: default;

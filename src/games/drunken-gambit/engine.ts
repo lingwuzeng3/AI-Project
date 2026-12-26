@@ -45,6 +45,9 @@ export class DrunkenEngine {
   public glasses: GlassSlot[] = [];
   public trayRoster: TrayRosterItem[] = [];
   public consumedThisTray = 0;
+  public trayCount = 0;
+  public goddessPickingUid: number | null = null;
+  public goddessActionHint = '';
   public hand: HandCard[] = [];
   public pendingCardUid: number | null = null;
   public swapFirstGlassUid: number | null = null;
@@ -75,7 +78,7 @@ export class DrunkenEngine {
   }
 
   public get maxHandSize(): number {
-    return 5 + this.save.maxHandBonus;
+    return 3 + this.save.maxHandBonus;
   }
 
   public get playerDrunkPct(): number {
@@ -121,13 +124,16 @@ export class DrunkenEngine {
     this.pendingCardUid = null;
     this.swapFirstGlassUid = null;
     this.freeRerolls = this.hasRelic('silver_opener') ? 1 : 0;
+    this.trayCount = 0;
+    this.goddessPickingUid = null;
+    this.goddessActionHint = '';
     this.hand = [];
     this.goddessMood = 'smug';
     this.goddessSpeech = this.pickLine(GODDESS_LINES.intro);
     this.audio.speak(this.goddessSpeech, 'smug');
 
-    // Deal initial basic cards randomly
-    const initDraw = 2 + (this.hasRelic('silver_opener') ? 1 : 0);
+    // Scarce starting hand: 1 random basic card (+1 with Silver Opener)
+    const initDraw = 1 + (this.hasRelic('silver_opener') ? 1 : 0);
     this.drawBasicCards(initDraw);
     this.addLog(`第 ${this.round} 轮拼酒开始！每轮固定 3 杯选 2 杯饮用，女神上限 ${this.goddessMaxDrunk}°`, 'gold');
     this.pourNewTray();
@@ -139,8 +145,8 @@ export class DrunkenEngine {
     const picked: DrinkId[] = [];
 
     // 1 safe/low drink, 1 medium/random drink, 1 high-proof drink
-    const lows = pool.filter((id) => DRINKS[id].proof <= 16);
-    const highs = pool.filter((id) => DRINKS[id].proof >= 38);
+    const lows = pool.filter((id) => DRINKS[id].proof <= 6);
+    const highs = pool.filter((id) => DRINKS[id].proof >= 20);
     picked.push(lows[Math.floor(Math.random() * lows.length)] ?? 'water');
     picked.push(highs[Math.floor(Math.random() * highs.length)] ?? 'hellfire');
     picked.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -160,7 +166,10 @@ export class DrunkenEngine {
       consumed: false,
     }));
 
+    this.trayCount++;
     this.consumedThisTray = 0;
+    this.goddessPickingUid = null;
+    this.goddessActionHint = '';
     this.goddessCounterUsedThisTray = false;
     this.pendingCardUid = null;
     this.swapFirstGlassUid = null;
@@ -199,13 +208,15 @@ export class DrunkenEngine {
         g.revealed = false;
       }
       this.shuffleArray(this.glasses);
-      // Basic cards dealt randomly each tray
-      this.drawBasicCards(1);
+      // Scarce basic card draw: 1 random basic card every 2nd tray
+      if (this.trayCount > 1 && this.trayCount % 2 === 0) {
+        this.drawBasicCards(1);
+      }
       this.cardsPlayedThisTurn = 0;
       this.phase = 'player_turn';
       this.addLog('3 杯酒已打乱！本轮将选出 2 杯饮用，随时可查看上方酒单状态。', 'info');
       this.onUpdate();
-    }, 620);
+    }, 680);
   }
 
   private drawBasicCards(count: number): void {
@@ -378,8 +389,8 @@ export class DrunkenEngine {
         }
         break;
       case 'sober_pill':
-        this.playerDrunk = Math.max(0, this.playerDrunk - 20);
-        this.addLog('【醒酒护符】清醒了不少，自身醉意 -20°！', 'player');
+        this.playerDrunk = Math.max(0, this.playerDrunk - 12);
+        this.addLog('【醒酒护符】清醒了不少，自身醉意 -12°！', 'player');
         break;
       case 'shield':
         this.playerShield = true;
@@ -395,12 +406,12 @@ export class DrunkenEngine {
         break;
       case 'amplify_all':
         for (const g of this.glasses) {
-          if (!g.consumed) g.proof += 12;
+          if (!g.consumed) g.proof += 6;
         }
-        this.addLog('【酒气升腾】场上所有未饮酒杯基础度数 +12°！', 'gold');
+        this.addLog('【酒气升腾】场上所有未饮酒杯基础度数 +6°！', 'gold');
         break;
       case 'blood_toast': {
-        const transfer = Math.max(12, Math.round(this.playerDrunk * 0.35));
+        const transfer = Math.max(8, Math.round(this.playerDrunk * 0.25));
         this.playerDrunk = Math.max(0, this.playerDrunk - transfer);
         this.goddessDrunk += Math.round(transfer * this.goddessVulnMult);
         this.goddessMood = 'flustered';
@@ -460,14 +471,14 @@ export class DrunkenEngine {
       }
       this.playerDrunk = Math.max(0, this.playerDrunk + delta);
       if (drinkDef.special === 'lust') {
-        this.goddessDrunk += 14;
+        this.goddessDrunk += 6;
       } else if (drinkDef.special === 'greed') {
-        this.save.coins += 30;
+        this.save.coins += 25;
         persistDrunkenSave(this.save);
-        this.addLog('【贪婪鎏金】触发效果，获得 +30 金币！', 'gold');
+        this.addLog('【贪婪鎏金】触发效果，获得 +25 金币！', 'gold');
       }
 
-      if (delta >= 30) {
+      if (delta >= 18) {
         this.audio.playHeavyHit();
         this.goddessMood = 'yandere';
         this.goddessSpeech = this.pickLine(GODDESS_LINES.playerHeavy);
@@ -479,11 +490,11 @@ export class DrunkenEngine {
 
       this.addLog(
         `你饮下【${drinkDef.name}】，醉意 ${delta >= 0 ? '+' : ''}${delta}°（当前 ${this.playerDrunk}/${this.playerMaxDrunk}°）`,
-        delta >= 26 ? 'danger' : 'player'
+        delta >= 18 ? 'danger' : 'player'
       );
 
-      // Authentic mechanic: drinking specific liquor grants its signature special card!
-      if (this.playerDrunk < this.playerMaxDrunk) {
+      // Authentic mechanic: only mid/high & sin drinks grant their signature special card!
+      if (this.playerDrunk < this.playerMaxDrunk && drinkDef.grantCard) {
         this.grantSpecificCard(drinkDef.grantCard);
       }
     } else {
@@ -492,10 +503,10 @@ export class DrunkenEngine {
       }
       this.goddessDrunk = Math.max(0, this.goddessDrunk + delta);
       if (drinkDef.special === 'lust') {
-        this.playerDrunk += 14;
+        this.playerDrunk += 6;
       }
 
-      if (delta >= 32) {
+      if (delta >= 18) {
         this.audio.playHeavyHit();
         this.goddessMood = this.goddessDrunkPct >= 70 ? 'wasted' : 'flustered';
         this.goddessSpeech = this.pickLine(GODDESS_LINES.goddessHeavy);
@@ -507,7 +518,7 @@ export class DrunkenEngine {
       }
       this.addLog(
         `绯月·醺儿饮下【${drinkDef.name}】，醉意 ${delta >= 0 ? '+' : ''}${delta}°（当前 ${this.goddessDrunk}/${this.goddessMaxDrunk}°）`,
-        delta >= 30 ? 'gold' : 'goddess'
+        delta >= 18 ? 'gold' : 'goddess'
       );
     }
   }
@@ -517,27 +528,32 @@ export class DrunkenEngine {
     const remaining = this.glasses.filter((g) => !g.consumed);
     if (this.consumedThisTray >= 2 || remaining.length === 0) {
       this.goddessVulnMult = 1.0;
+      this.goddessPickingUid = null;
+      this.goddessActionHint = '本轮 3 选 2 结束，揭晓剩余酒杯……';
       remaining.forEach((g) => (g.revealed = true));
-      this.addLog('本轮 3 选 2 已饮毕，展示剩余酒杯后重新配酒！', 'info');
+      this.addLog('本轮 3 选 2 已饮毕，揭晓剩余酒杯后重新配酒！', 'info');
       this.phase = 'shuffling';
       this.onUpdate();
       setTimeout(() => {
         if (this.phase === 'shuffling') {
           this.pourNewTray();
         }
-      }, 950);
+      }, 1450);
       return;
     }
 
     if (nextPhase === 'goddess_turn') {
       this.phase = 'goddess_turn';
+      this.goddessPickingUid = null;
+      this.goddessActionHint = '绯月·醺儿轻晃酒杯，正在审视桌上的酒……';
       this.onUpdate();
       setTimeout(() => {
         if (this.phase !== 'goddess_turn') return;
         this.runGoddessTurn();
-      }, 680);
+      }, 1150);
     } else {
       this.cardsPlayedThisTurn = 0;
+      this.goddessActionHint = '';
       this.phase = 'player_turn';
       this.onUpdate();
     }
@@ -559,55 +575,88 @@ export class DrunkenEngine {
       return;
     }
 
-    // Goddess AI counter-card
-    if (!this.goddessCounterUsedThisTray && Math.random() < 0.34 + this.round * 0.05) {
+    // Step 1: Optional Goddess AI counter-card with clear pause
+    if (!this.goddessCounterUsedThisTray && Math.random() < 0.3 + this.round * 0.05) {
       this.goddessCounterUsedThisTray = true;
       const roll = Math.random();
       this.goddessSpeech = this.pickLine(GODDESS_LINES.goddessCounter);
-      this.audio.speak(this.goddessSpeech, 'yandere');
       if (roll < 0.38 && remaining.length >= 2) {
         remaining.forEach((g) => (g.revealed = false));
         this.shuffleArray(this.glasses);
         this.audio.playShuffle();
+        this.goddessActionHint = '绯月·醺儿发动【暗夜重洗】，打乱了剩余酒杯！';
         this.addLog('【女神诡术 · 暗夜重洗】绯月·醺儿打乱并遮蔽了剩余酒杯！', 'danger');
       } else if (roll < 0.72) {
         const pick = remaining[Math.floor(Math.random() * remaining.length)];
-        pick.proof += 12;
+        pick.proof += 6;
         this.audio.playCard();
-        this.addLog('【女神诡术 · 魔焰加烈】她偷偷给某杯酒加了 +12° 烈度！', 'danger');
+        this.goddessActionHint = '绯月·醺儿发动【魔焰加烈】，偷偷加重了一杯酒！';
+        this.addLog('【女神诡术 · 魔焰加烈】她偷偷给某杯酒加了 +6° 烈度！', 'danger');
       } else {
-        this.playerDrunk += 8;
+        this.playerDrunk += 4;
         this.audio.playHeavyHit();
-        this.addLog('【女神诡术 · 魅惑微醺】浓郁酒香扑面而来，你醉意 +8°！', 'danger');
+        this.goddessActionHint = '绯月·醺儿发动【魅惑微醺】，你的醉意上升了！';
+        this.addLog('【女神诡术 · 魅惑微醺】浓郁酒香扑面而来，你醉意 +4°！', 'danger');
         if (this.checkRoundEnd()) return;
       }
+      this.onUpdate();
+      setTimeout(() => {
+        if (this.phase !== 'goddess_turn') return;
+        this.goddessPickAndDrink(this.goddessDoubleGulp ? 2 : 1);
+      }, 1050);
+      return;
     }
 
-    const gulps = this.goddessDoubleGulp ? 2 : 1;
+    this.goddessPickAndDrink(this.goddessDoubleGulp ? 2 : 1);
+  }
+
+  private goddessPickAndDrink(gulpsLeft: number): void {
     this.goddessDoubleGulp = false;
+    const avail = this.glasses.filter((g) => !g.consumed);
+    if (gulpsLeft <= 0 || avail.length === 0) {
+      this.goddessPickingUid = null;
+      this.goddessVulnMult = 1.0;
+      this.finishTrayOrContinue('player_turn');
+      return;
+    }
 
-    for (let k = 0; k < gulps; k++) {
-      const avail = this.glasses.filter((g) => !g.consumed);
-      if (avail.length === 0) break;
+    // Smart AI picks a glass and telegraphs it for 900ms before drinking!
+    const revealedSafe = avail.filter((g) => g.revealed && g.proof * g.multiplier <= 8);
+    const hidden = avail.filter((g) => !g.revealed);
+    let chosen: GlassSlot;
+    if (revealedSafe.length > 0) {
+      chosen = revealedSafe[0];
+    } else if (hidden.length > 0) {
+      chosen = hidden[Math.floor(Math.random() * hidden.length)];
+    } else {
+      avail.sort((a, b) => a.proof * a.multiplier - b.proof * b.multiplier);
+      chosen = avail[0];
+    }
 
-      const revealedSafe = avail.filter((g) => g.revealed && g.proof * g.multiplier <= 15);
-      const hidden = avail.filter((g) => !g.revealed);
-      let chosen: GlassSlot;
-      if (revealedSafe.length > 0) {
-        chosen = revealedSafe[0];
-      } else if (hidden.length > 0) {
-        chosen = hidden[Math.floor(Math.random() * hidden.length)];
-      } else {
-        avail.sort((a, b) => a.proof * a.multiplier - b.proof * b.multiplier);
-        chosen = avail[0];
-      }
+    const slotIdx = this.glasses.indexOf(chosen) + 1;
+    this.goddessPickingUid = chosen.uid;
+    this.goddessActionHint = `绯月·醺儿伸手指向了 #${slotIdx} 号酒杯……`;
+    this.audio.playClick();
+    this.onUpdate();
 
+    setTimeout(() => {
+      if (this.phase !== 'goddess_turn') return;
+      this.goddessPickingUid = null;
       this.consumeGlass(chosen, 'goddess');
       if (this.checkRoundEnd()) return;
-    }
 
-    this.goddessVulnMult = 1.0;
-    this.finishTrayOrContinue('player_turn');
+      if (gulpsLeft > 1 && this.glasses.some((g) => !g.consumed)) {
+        this.goddessActionHint = '【双杯连饮】绯月·醺儿正准备再饮第二杯……';
+        this.onUpdate();
+        setTimeout(() => {
+          if (this.phase !== 'goddess_turn') return;
+          this.goddessPickAndDrink(gulpsLeft - 1);
+        }, 950);
+      } else {
+        this.goddessVulnMult = 1.0;
+        this.finishTrayOrContinue('player_turn');
+      }
+    }, 900);
   }
 
   private checkRoundEnd(): boolean {
