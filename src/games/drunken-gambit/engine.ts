@@ -274,14 +274,15 @@ export class DrunkenEngine {
         g.revealed = false;
       }
       this.shuffleArray(this.glasses);
-      // Higher drunkenness -> higher probability to supplement a random basic card!
-      // <40%: 35%, 40~69%: 65%, >=70%: 95%
+      // Generous drunk-scaled basic card supplement:
+      // <35%: 60%, 35~64%: 85%, >=65%: 100% (and >=80%: 2 cards!)
       const basicDrawChance =
-        this.playerDrunkPct >= 70 ? 0.95 : this.playerDrunkPct >= 40 ? 0.65 : 0.35;
+        this.playerDrunkPct >= 65 ? 1.0 : this.playerDrunkPct >= 35 ? 0.85 : 0.6;
       if (this.trayCount > 1 && !this.hasCurse('curse_no_basic') && Math.random() < basicDrawChance) {
-        this.drawBasicCards(1);
+        const drawCount = this.playerDrunkPct >= 80 ? 2 : 1;
+        this.drawBasicCards(drawCount);
         this.addLog(
-          `微醺直觉（补卡率 ${Math.round(basicDrawChance * 100)}%）：随机补充了 1 张基本卡！`,
+          `微醺直觉（补卡率 ${Math.round(basicDrawChance * 100)}%）：随机补充了 ${drawCount} 张基本卡！`,
           'info'
         );
       }
