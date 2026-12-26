@@ -2,6 +2,7 @@ import './drunken.css';
 import { achievements } from '../../hub/achievements';
 import { TavernAudio } from './audio';
 import {
+  BASIC_CARD_POOL,
   DRINKS,
   ENDING_LIST,
   ENDINGS,
@@ -212,10 +213,39 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           }
         </main>
         ${renderExecutionCutIn()}
+        ${renderBasicPickerModal()}
         ${renderModal()}
       </div>
     `;
     bindDynamicEvents();
+  }
+
+  function renderBasicPickerModal(): string {
+    if (engine.pendingPickBasicCount <= 0) return '';
+    const choices = BASIC_CARD_POOL.map((cid) => {
+      const c = TRICK_CARDS[cid];
+      const lv = engine.getCardLevel(cid);
+      return `
+        <button type="button" class="dg-card cat-${c.category}" data-pick-basic="${cid}" style="max-width:none;min-width:0;">
+          <div class="dg-card-top">
+            <span class="dg-card-icon">${c.icon}</span>
+            <span class="dg-card-lv">LV.${lv}</span>
+          </div>
+          <div class="dg-card-name">${c.name}</div>
+          <div class="dg-card-desc">${c.levelDescs[lv - 1]}</div>
+        </button>
+      `;
+    }).join('');
+    return `
+      <div class="dg-modal-bg">
+        <div class="dg-modal wide">
+          <div class="dg-modal-head">
+            <h3>🃏 袖里乾坤 · 请自选基本卡（还可选 ${engine.pendingPickBasicCount} 张）</h3>
+          </div>
+          <div class="dg-shop-grid">${choices}</div>
+        </div>
+      </div>
+    `;
   }
 
   function renderExecutionCutIn(): string {
@@ -891,6 +921,13 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           persistDrunkenSave(save);
           render();
         }
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-pick-basic]').forEach((el) => {
+      el.addEventListener('click', () => {
+        audio.unlock();
+        engine.pickBasicCard(el.dataset.pickBasic as TrickCardId);
       });
     });
 

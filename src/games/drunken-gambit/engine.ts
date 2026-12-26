@@ -64,7 +64,9 @@ export class DrunkenEngine {
   public activeCurses: GoddessCurseId[] = [];
   public pendingCurse: GoddessCurseId | null = null;
 
-  public playerShieldReduction = 0; // 0, 0.4, 0.6, 0.8
+  public playerShieldReduction = 0; // 0, 0.75, 1.0
+  public playerShieldSoberBonus = 0; // 10 at Shield LV.3
+  public pendingPickBasicCount = 0; // >0 when Sleight of Hand card picker is open
   public goddessDoubleGulp = false;
   public goddessVulnMult = 1.0;
   public goddessCounterBlocked = false;
@@ -177,6 +179,8 @@ export class DrunkenEngine {
     this.activeCurses = [];
     this.pendingCurse = null;
     this.playerShieldReduction = 0;
+    this.playerShieldSoberBonus = 0;
+    this.pendingPickBasicCount = 0;
     this.goddessDoubleGulp = false;
     this.goddessVulnMult = 1.0;
     this.goddessCounterBlocked = false;
@@ -311,8 +315,21 @@ export class DrunkenEngine {
     this.addLog(`饮酒获卡：得到【${TRICK_CARDS[cardId].icon} ${TRICK_CARDS[cardId].name} Lv.${this.getCardLevel(cardId)}】！`, 'gold');
   }
 
+  public pickBasicCard(cardId: TrickCardId): void {
+    if (this.pendingPickBasicCount <= 0) return;
+    this.pendingPickBasicCount--;
+    if (this.hand.length < this.maxHandSize) {
+      this.hand.push({ uid: this.nextUid++, cardId });
+      this.audio.playCardGain();
+      this.addLog(`【袖里乾坤】自选了【${TRICK_CARDS[cardId].icon} ${TRICK_CARDS[cardId].name}】！`, 'gold');
+    } else {
+      this.addLog(`手牌已满，未能加入【${TRICK_CARDS[cardId].name}】。`, 'info');
+    }
+    this.onUpdate();
+  }
+
   public canPlayCard(card: HandCard): boolean {
-    if (this.phase !== 'player_turn') return false;
+    if (this.phase !== 'player_turn' || this.pendingPickBasicCount > 0) return false;
     if (this.hasCurse('curse_card_limit') && this.cardsPlayedThisTurn >= 1) return false;
     const def = TRICK_CARDS[card.cardId];
     if (def.drunkThreshold && this.playerDrunkPct < def.drunkThreshold) return false;
@@ -444,9 +461,14 @@ export class DrunkenEngine {
         break;
       }
       case 'shield': {
-        const red = lv === 1 ? 0.4 : lv === 2 ? 0.6 : 0.8;
+        const red = lv === 1 ? 0.75 : 1.0;
         this.playerShieldReduction = Math.max(this.playerShieldReduction, red);
-        this.addLog(`【防醉屏障 Lv.${lv}】下次饮酒醉意减免 ${Math.round(red * 100)}%！`, 'player');
+        if (lv >= 3) {
+          this.playerShieldSoberBonus = Math.max(this.playerShieldSoberBonus, 10);
+          this.addLog(`【防醉屏障 Lv.3】下次饮酒免疫 100% 醉意并额外醒酒 -10°！`, 'player');
+        } else {
+          this.addLog(`【防醉屏障 Lv.${lv}】下次饮酒醉意减免 ${Math.round(red * 100)}%！`, 'player');
+        }
         break;
       }
       case 'double_gulp': {
@@ -457,13 +479,13 @@ export class DrunkenEngine {
         break;
       }
       case 'steal_card': {
-        const drawN = lv === 1 ? 1 : 2;
-        this.drawBasicCards(drawN);
+        const pickN = lv === 1 ? 1 : 2;
+        this.pendingPickBasicCount += pickN;
         if (lv >= 3) {
           this.playerDrunk = Math.max(0, this.playerDrunk - 4);
-          this.addLog(`【袖里乾坤 Lv.3】抽取 2 张基本卡并醒酒 -4°！`, 'player');
+          this.addLog(`【袖里乾坤 Lv.3】醒酒 -4°，并请自选 2 张基本卡！`, 'gold');
         } else {
-          this.addLog(`【袖里乾坤 Lv.${lv}】额外抽取了 ${drawN} 张随机基本卡！`, 'player');
+          this.addLog(`【袖里乾坤 Lv.${lv}】请自选 ${pickN} 张基本卡加入手牌！`, 'gold');
         }
         break;
       }
@@ -476,19 +498,19 @@ export class DrunkenEngine {
         break;
       }
       case 'blood_toast': {
-        const pct = lv === 1 ? 0.2 : lv === 2 ? 0.28 : 0.36;
+        const pct = lv === 1 ? 0.3 : lv === 2 ? 0.5 : 1.0;
         const transfer = Math.max(6, Math.round(this.playerDrunk * pct));
         this.playerDrunk = Math.max(0, this.playerDrunk - transfer);
         this.goddessDrunk += Math.round(transfer * this.goddessVulnMult);
         this.goddessMood = 'flustered';
-        this.addLog(`【🩸血酒共饮 Lv.${lv}】转移 ${transfer}° 醉意给女神！`, 'danger');
+        this.addLog(`【🩸血酒共饮 Lv.${lv}】转移 ${Math.round(pct * 100)}%（${transfer}°）醉意给女神！`, 'danger');
         break;
       }
       case 'soul_shatter': {
         for (const g of this.glasses) {
           if (!g.consumed) g.revealed = true;
         }
-        const mult = lv === 1 ? 1.3 : lv === 2 ? 1.45 : 1.65;
+        const mult = lv === 1 ? 1.3 : lv === 2 ? 1.5 : 2.0;
         this.goddessVulnMult = Math.max(this.goddessVulnMult, mult);
         this.addLog(`【🩸规则撕裂 Lv.${lv}】透视全场！女神本回合受到醉意 +${Math.round((mult - 1) * 100)}%！`, 'danger');
         break;
@@ -542,6 +564,10 @@ export class DrunkenEngine {
       if (this.playerShieldReduction > 0 && delta > 0) {
         delta = Math.round(delta * (1 - this.playerShieldReduction));
         this.playerShieldReduction = 0;
+      }
+      if (this.playerShieldSoberBonus > 0) {
+        delta -= this.playerShieldSoberBonus;
+        this.playerShieldSoberBonus = 0;
       }
       this.playerDrunk = Math.max(0, this.playerDrunk + delta);
       this.drinksDrunkThisRound++;
