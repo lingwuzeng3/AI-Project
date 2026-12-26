@@ -39,37 +39,37 @@ export const GODDESS_CURSES: Record<GoddessCurseId, GoddessCurseDef> = {
     id: 'curse_heavy_hand',
     name: '灼喉诅咒',
     icon: '🔥',
-    desc: '【本回合】你每次饮酒额外受到 +3° 醉意。',
+    desc: '【本回合】你饮酒受到的醉意翻倍（x2）且额外 +10°！',
   },
   curse_card_limit: {
     id: 'curse_card_limit',
     name: '诡术封印',
     icon: '⛓️',
-    desc: '【本回合】你最多只能打出 1 张酒诡卡。',
+    desc: '【本回合】封印所有普通酒诡卡（仅【破诡圣印】可强行破封）！',
   },
   curse_goddess_resist: {
     id: 'curse_goddess_resist',
     name: '酒神耐性',
     icon: '🛡️',
-    desc: '【本回合】绯月·醺儿饮酒受到的醉意 -2°（最低 0°）。',
+    desc: '【本回合】绯月·醺儿受到的所有醉意直接减半（-50%）！',
   },
   curse_no_basic: {
     id: 'curse_no_basic',
     name: '断供契约',
     icon: '🚫',
-    desc: '【本回合】洗杯时不会随机补充基本卡。',
+    desc: '【本回合】无法获得任何新卡牌，且立刻随机弃掉 1 张手牌！',
   },
   curse_volatile: {
     id: 'curse_volatile',
     name: '烈度升腾',
     icon: '🌋',
-    desc: '【本回合】配出的 3 杯酒基础度数额外 +3°！',
+    desc: '【本回合】配出的 3 杯酒基础度数全部翻倍（x2）！',
   },
   curse_blur_roster: {
     id: 'curse_blur_roster',
     name: '醉眼迷雾',
     icon: '🌫️',
-    desc: '【本回合】洗杯后无法打开「配酒阶段详情」查看原酒。',
+    desc: '【本回合】完全遮蔽酒单与配酒详情，且禁用【透视之眼】！',
   },
 };
 

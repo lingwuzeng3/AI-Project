@@ -471,11 +471,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
                 canViewPouring
                   ? `<button class="dg-btn-ghost dg-btn-xs" data-act="open-pouring">🔍 查看配酒阶段详情</button>`
                   : engine.hasCurse('curse_blur_roster') && engine.phase !== 'preview'
-                    ? `<span class="dg-curse-pill">🌫️ 醉眼迷雾：详情已封锁</span>`
+                    ? `<span class="dg-curse-pill">🌫️ 醉眼迷雾：酒单与透视已封锁</span>`
                     : ''
               }
             </div>
-            <div class="dg-roster-bar">${rosterHtml}</div>
+            ${
+              engine.hasCurse('curse_blur_roster') && engine.phase !== 'preview'
+                ? ''
+                : `<div class="dg-roster-bar">${rosterHtml}</div>`
+            }
           </div>
           <div class="dg-turn-banner">${targetHint}</div>
           <div class="dg-glasses-row">${glassesHtml}</div>

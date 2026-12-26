@@ -133,7 +133,7 @@ export interface TrayRosterItem {
 }
 
 export interface ExecutionCutIn {
-  kind: 'overdrunk' | 'win' | 'blackout';
+  kind: 'overdrunk' | 'win' | 'blackout' | 'draw';
   title: string;
   subtitle: string;
   line: string;
