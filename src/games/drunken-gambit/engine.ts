@@ -401,7 +401,7 @@ export class DrunkenEngine {
         break;
       case 'double_proof':
         if (target1) {
-          const mult = lv === 1 ? 1.8 : lv === 2 ? 2.2 : 2.8;
+          const mult = lv === 1 ? 2 : lv === 2 ? 3 : 4;
           target1.multiplier *= mult;
           target1.revealed = true;
           target1.taggedBy = `x${Number(target1.multiplier.toFixed(1))}`;

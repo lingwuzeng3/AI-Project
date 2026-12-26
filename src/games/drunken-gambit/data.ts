@@ -236,11 +236,11 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     isBasic: true,
     category: 'boost',
     needsGlassTarget: true,
-    desc: '【基本卡】揭示指定 1 杯酒并放大其烈度倍率！',
+    desc: '【基本卡】揭示指定 1 杯酒并大幅放大其烈度倍率！',
     levelDescs: [
-      '揭示指定 1 杯酒，本轮烈度 x1.8！',
-      '揭示指定 1 杯酒，本轮烈度 x2.2！',
-      '揭示指定 1 杯酒，本轮烈度 x2.8！',
+      '揭示指定 1 杯酒，本轮烈度 x2！',
+      '揭示指定 1 杯酒，本轮烈度 x3！',
+      '揭示指定 1 杯酒，本轮烈度 x4！',
     ],
   },
   dilute: {

@@ -187,7 +187,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   const audio = new TavernAudio();
   audio.configure(save.audioEnabled, save.audioVolume);
 
-  let activeModal: 'none' | 'endings' | 'achievements' | 'leaderboard' | 'rules' | 'pouring' = 'none';
+  let activeModal: 'none' | 'endings' | 'achievements' | 'leaderboard' | 'rules' | 'pouring' | 'drink_info' = 'none';
+  let inspectedDrinkId: DrinkId | null = null;
 
   const engine = new DrunkenEngine(save, audio, () => render());
 
@@ -320,13 +321,13 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         const card = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
         const grantText = card ? `赠:${card.icon}${card.name}` : '赠:随机基本卡';
         return `
-          <div class="dg-roster-chip${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
+          <button type="button" class="dg-roster-chip clickable${item.consumed ? ' used' : ''}" data-inspect-drink="${item.drinkId}" style="--drink-color:${d.color}" title="点击查看酒与对应卡牌详情">
             <span class="dg-roster-dot"></span>
             <strong>${d.name}</strong>
             <span class="dg-roster-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</span>
             <span class="dg-roster-grant">${grantText}</span>
             ${item.consumed ? `<span class="dg-roster-by">${item.consumedBy === 'player' ? '你已饮' : '女神已饮'}</span>` : ''}
-          </div>
+          </button>
         `;
       })
       .join('');
@@ -337,12 +338,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         const grantCard = drink.grantCard ? TRICK_CARDS[drink.grantCard] : null;
         const effProof = Math.round(g.proof * g.multiplier);
         const isGoddessPicking = engine.goddessPickingUid === g.uid;
-        const selectable = engine.phase === 'player_turn' && !g.consumed;
+        const canDrinkOrTarget = engine.phase === 'player_turn' && !g.consumed;
+        const canInspectPreview = engine.phase === 'preview';
+        const clickable = canDrinkOrTarget || canInspectPreview;
         return `
           <button
-            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' && !g.revealed ? ' shuffling' : ''}${isGoddessPicking ? ' goddess-picking' : ''}${pendingCard && selectable ? ' targetable' : ''}"
-            data-glass="${g.uid}"
-            ${selectable ? '' : 'disabled'}
+            class="dg-glass-card${g.consumed ? ' consumed' : ''}${g.revealed ? ' revealed' : ''}${engine.phase === 'shuffling' && !g.revealed ? ' shuffling' : ''}${isGoddessPicking ? ' goddess-picking' : ''}${pendingCard && canDrinkOrTarget ? ' targetable' : ''}"
+            ${canInspectPreview ? `data-inspect-drink="${g.drinkId}"` : `data-glass="${g.uid}"`}
+            ${clickable ? '' : 'disabled'}
+            title="${canInspectPreview ? '点击查看酒与对应卡牌效果' : ''}"
           >
             <div class="dg-glass-idx">#${idx + 1}</div>
             ${isGoddessPicking ? `<div class="dg-glass-tag pick">醺儿选中!</div>` : g.taggedBy ? `<div class="dg-glass-tag">${g.taggedBy}</div>` : ''}
@@ -657,11 +661,73 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
 
   function renderModal(): string {
     if (activeModal === 'none') return '';
+    if (activeModal === 'drink_info' && inspectedDrinkId) {
+      const d = DRINKS[inspectedDrinkId];
+      const previewSlot: GlassSlot = {
+        uid: 0,
+        drinkId: inspectedDrinkId,
+        proof: d.proof,
+        multiplier: 1,
+        revealed: true,
+        consumed: false,
+      };
+      const grant = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
+      const grantLv = grant ? engine.getCardLevel(grant.id) : 1;
+      const cardSection = grant
+        ? `
+          <div class="dg-inspect-card-box">
+            <div class="dg-inspect-card-head">
+              <strong>${grant.icon} 对应进阶卡：${grant.name}</strong>
+              <span class="dg-card-lv">当前 LV.${grantLv}</span>
+            </div>
+            <p class="dg-inspect-cur">当前效果：${grant.levelDescs[grantLv - 1]}</p>
+            <div class="dg-inspect-lvs">
+              <div class="${grantLv === 1 ? 'active' : ''}">LV.1：${grant.levelDescs[0]}</div>
+              <div class="${grantLv === 2 ? 'active' : ''}">LV.2：${grant.levelDescs[1]}</div>
+              <div class="${grantLv === 3 ? 'active' : ''}">LV.3：${grant.levelDescs[2]}</div>
+            </div>
+          </div>
+        `
+        : `
+          <div class="dg-inspect-card-box">
+            <div class="dg-inspect-card-head"><strong>🃏 饮用赠卡：随机基本卡（5 选 1）</strong></div>
+            <div class="dg-inspect-lvs">
+              ${(['peek', 'double_proof', 'dilute', 'force_feed', 'sober_pill'] as TrickCardId[])
+                .map((cid) => {
+                  const c = TRICK_CARDS[cid];
+                  const lv = engine.getCardLevel(cid);
+                  return `<div>${c.icon} <strong>${c.name} (LV.${lv})</strong>：${c.levelDescs[lv - 1]}</div>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+
+      return `
+        <div class="dg-modal-bg" data-act="close-modal">
+          <div class="dg-modal" onclick="event.stopPropagation()">
+            <div class="dg-modal-head">
+              <h3>🍷 ${d.name} · 详情与对应卡牌</h3>
+              <button class="dg-btn-ghost" data-act="close-modal">✕</button>
+            </div>
+            <div class="dg-inspect-top">
+              <div style="width:76px;flex-shrink:0;">${renderGlassSvg(previewSlot)}</div>
+              <div>
+                <div class="dg-pouring-deg">${d.proof >= 0 ? `+${d.proof}°` : `${d.proof}°`} · ${d.isSin ? '七宗罪秘酒' : '基本酒'}</div>
+                <p class="dg-pouring-desc" style="text-align:left;margin-top:6px;">${d.desc}</p>
+              </div>
+            </div>
+            ${cardSection}
+          </div>
+        </div>
+      `;
+    }
     if (activeModal === 'pouring') {
       const cards = engine.trayRoster
         .map((item, idx) => {
           const d = DRINKS[item.drinkId];
           const grant = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
+          const grantLv = grant ? engine.getCardLevel(grant.id) : 1;
           const previewSlot: GlassSlot = {
             uid: idx,
             drinkId: item.drinkId,
@@ -671,14 +737,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             consumed: false,
           };
           return `
-            <div class="dg-pouring-card${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
+            <button type="button" class="dg-pouring-card clickable${item.consumed ? ' used' : ''}" data-inspect-drink="${item.drinkId}" style="--drink-color:${d.color}">
               <div class="dg-pouring-status">${item.consumed ? (item.consumedBy === 'player' ? '✓ 你已饮用' : '✓ 醺儿已饮用') : '● 仍在桌上'}</div>
               ${renderGlassSvg(previewSlot)}
               <div class="dg-pouring-name">${d.name}</div>
               <div class="dg-pouring-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</div>
               <p class="dg-pouring-desc">${d.desc}</p>
-              <div class="dg-glass-grant">${grant ? `饮用赠: ${grant.icon} ${grant.name}` : '饮用赠: 随机基本卡'}</div>
-            </div>
+              <div class="dg-glass-grant">${grant ? `赠: ${grant.icon}${grant.name} Lv.${grantLv}` : '赠: 随机基本卡'}</div>
+              <div class="dg-pouring-click-hint">点击查看卡牌详情</div>
+            </button>
           `;
         })
         .join('');
@@ -831,6 +898,16 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       el.addEventListener('click', () => {
         audio.unlock();
         engine.clickHandCard(Number(el.dataset.card));
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-inspect-drink]').forEach((el) => {
+      el.addEventListener('click', () => {
+        audio.unlock();
+        audio.playClick();
+        inspectedDrinkId = el.dataset.inspectDrink as DrinkId;
+        activeModal = 'drink_info';
+        render();
       });
     });
 
