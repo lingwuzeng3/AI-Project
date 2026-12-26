@@ -208,8 +208,8 @@ export class DrunkenEngine {
         g.revealed = false;
       }
       this.shuffleArray(this.glasses);
-      // Scarce basic card draw: 1 random basic card every 2nd tray
-      if (this.trayCount > 1 && this.trayCount % 2 === 0) {
+      // Supplement 1 random basic card each tray (capped by tight hand limit)
+      if (this.trayCount > 1) {
         this.drawBasicCards(1);
       }
       this.cardsPlayedThisTurn = 0;

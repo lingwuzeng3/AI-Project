@@ -8,7 +8,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 0,
     color: '#93c5fd',
     glow: 'rgba(147, 197, 253, 0.45)',
-    desc: '0° 清水，绝对安全（无赠卡）。',
+    desc: '0° 清水，安全无害。饮用赠【透视之眼】。',
+    grantCard: 'peek',
   },
   ale: {
     id: 'ale',
@@ -17,7 +18,8 @@ export const DRINKS: Record<DrinkId, DrinkDef> = {
     proof: 5,
     color: '#d97706',
     glow: 'rgba(217, 119, 6, 0.45)',
-    desc: '5° 低度麦酒，轻微醉意（无赠卡）。',
+    desc: '5° 低度麦酒。饮用赠【防醉屏障】。',
+    grantCard: 'shield',
   },
   crimson: {
     id: 'crimson',
