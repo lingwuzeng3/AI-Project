@@ -42,7 +42,9 @@ export function loadDrunkenSave(): DrunkenSaveData {
       level: Math.max(1, Math.min(MAX_PLAYER_LEVEL, parsed.level ?? 1)),
       selectedMode: parsed.selectedMode === 'hell99' ? 'hell99' : 'free',
       unlockedDrinks: Array.isArray(parsed.unlockedDrinks) ? parsed.unlockedDrinks : def.unlockedDrinks,
-      unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : def.unlockedCards,
+      unlockedCards: Array.isArray(parsed.unlockedCards)
+        ? parsed.unlockedCards.filter((id) => (id as string) !== 'scan_all')
+        : def.unlockedCards,
       cardLevels: {
         ...def.cardLevels,
         ...(parsed.cardLevels ?? {}),

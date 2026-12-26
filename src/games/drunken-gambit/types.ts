@@ -11,7 +11,6 @@ export type DrinkId =
 
 export type TrickCardId =
   | 'peek'
-  | 'scan_all'
   | 'double_proof'
   | 'force_feed'
   | 'swap_glass'

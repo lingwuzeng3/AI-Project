@@ -59,7 +59,7 @@ export class DrunkenEngine {
   public playerDrunk = 0;
   public playerMaxDrunk = 55;
   public goddessDrunk = 0;
-  public goddessMaxDrunk = 55;
+  public goddessMaxDrunk = 100;
 
   public activeCurses: GoddessCurseId[] = [];
   public pendingCurse: GoddessCurseId | null = null;
@@ -166,10 +166,10 @@ export class DrunkenEngine {
     this.lastWinSkippedTen = false;
 
     if (this.gameMode === 'hell99') {
-      // Hell 99: Goddess drunkenness cap increases steadily with every round!
-      this.goddessMaxDrunk = 50 + (this.round - 1) * 5;
+      // Hell 99: Goddess drunkenness cap scales from 100° (Round 1) up to 1000° (Round 99)!
+      this.goddessMaxDrunk = Math.round(100 + ((this.round - 1) / (HELL_TARGET_ROUND - 1)) * 900);
     } else {
-      this.goddessMaxDrunk = 55 + (this.round - 1) * 10;
+      this.goddessMaxDrunk = 100 + (this.round - 1) * 30;
     }
 
     this.activeCurses = [];
@@ -394,8 +394,8 @@ export class DrunkenEngine {
         if (target1) {
           target1.revealed = true;
           if (lv === 2 && target1.proof >= 9) {
-            target1.proof += 3;
-            target1.taggedBy = '+3°';
+            target1.proof += 2;
+            target1.taggedBy = '+2°';
           } else if (lv >= 3) {
             const other = this.glasses.find((g) => !g.consumed && !g.revealed && g.uid !== target1.uid);
             if (other) other.revealed = true;
@@ -404,17 +404,9 @@ export class DrunkenEngine {
           this.addLog(`【透视之眼 Lv.${lv}】查验：${DRINKS[target1.drinkId].name} (${eff}°)`, 'player');
         }
         break;
-      case 'scan_all': {
-        const hidden = this.glasses.filter((g) => !g.consumed && !g.revealed);
-        this.shuffleArray(hidden);
-        const rev = hidden.slice(0, lv);
-        rev.forEach((g) => (g.revealed = true));
-        this.addLog(`【灵魂窥探 Lv.${lv}】揭示了 ${rev.length} 杯未知酒液！`, 'player');
-        break;
-      }
       case 'double_proof':
         if (target1) {
-          const mult = lv === 1 ? 2 : lv === 2 ? 2.5 : 3;
+          const mult = lv === 1 ? 1.8 : lv === 2 ? 2.2 : 2.8;
           target1.multiplier *= mult;
           target1.revealed = true;
           target1.taggedBy = `x${Number(target1.multiplier.toFixed(1))}`;
@@ -427,7 +419,7 @@ export class DrunkenEngine {
         break;
       case 'force_feed':
         if (target1) {
-          const bonus = lv === 1 ? 0 : lv === 2 ? 4 : 9;
+          const bonus = lv === 1 ? 0 : lv === 2 ? 3 : 7;
           if (bonus > 0) target1.proof += bonus;
           this.addLog(
             `【强行劝酒 Lv.${lv}】直接强迫女神饮下此杯${bonus > 0 ? `（额外 +${bonus}°）` : ''}！`,
@@ -451,9 +443,10 @@ export class DrunkenEngine {
         break;
       case 'dilute':
         if (target1) {
-          target1.proof = lv === 1 ? Math.round(target1.proof * 0.5) : lv === 2 ? Math.round(target1.proof * 0.25) : 0;
+          const keep = lv === 1 ? 0.65 : lv === 2 ? 0.45 : 0.25;
+          target1.proof = Math.round(target1.proof * keep);
           target1.revealed = true;
-          target1.taggedBy = lv === 3 ? '清零' : '已稀释';
+          target1.taggedBy = '已稀释';
           const eff = Math.round(target1.proof * target1.multiplier);
           this.addLog(
             `【冰块稀释 Lv.${lv}】揭示【${DRINKS[target1.drinkId].name}】，烈度降至 ${eff}°！`,
@@ -462,30 +455,37 @@ export class DrunkenEngine {
         }
         break;
       case 'sober_pill': {
-        const reduce = lv === 1 ? 8 : lv === 2 ? 14 : 22;
+        const reduce = lv === 1 ? 6 : lv === 2 ? 11 : 17;
         this.playerDrunk = Math.max(0, this.playerDrunk - reduce);
         this.addLog(`【醒酒护符 Lv.${lv}】自身醉意 -${reduce}°！`, 'player');
         break;
       }
       case 'shield': {
-        const red = lv === 1 ? 0.5 : lv === 2 ? 0.75 : 1.0;
+        const red = lv === 1 ? 0.4 : lv === 2 ? 0.6 : 0.8;
         this.playerShieldReduction = Math.max(this.playerShieldReduction, red);
         this.addLog(`【防醉屏障 Lv.${lv}】下次饮酒醉意减免 ${Math.round(red * 100)}%！`, 'player');
         break;
       }
       case 'double_gulp': {
         this.goddessDoubleGulp = true;
-        const vulnAdd = lv === 1 ? 0 : lv === 2 ? 0.2 : 0.4;
+        const vulnAdd = lv === 1 ? 0 : lv === 2 ? 0.15 : 0.3;
         this.goddessVulnMult += vulnAdd;
         this.addLog(`【双杯连饮 Lv.${lv}】女神本回合必须连喝 2 杯${vulnAdd > 0 ? `且易醉 +${Math.round(vulnAdd * 100)}%` : ''}！`, 'gold');
         break;
       }
-      case 'steal_card':
-        this.drawBasicCards(lv);
-        this.addLog(`【袖里乾坤 Lv.${lv}】额外抽取了 ${lv} 张随机基本卡！`, 'player');
+      case 'steal_card': {
+        const drawN = lv === 1 ? 1 : 2;
+        this.drawBasicCards(drawN);
+        if (lv >= 3) {
+          this.playerDrunk = Math.max(0, this.playerDrunk - 4);
+          this.addLog(`【袖里乾坤 Lv.3】抽取 2 张基本卡并醒酒 -4°！`, 'player');
+        } else {
+          this.addLog(`【袖里乾坤 Lv.${lv}】额外抽取了 ${drawN} 张随机基本卡！`, 'player');
+        }
         break;
+      }
       case 'amplify_all': {
-        const add = lv === 1 ? 4 : lv === 2 ? 7 : 11;
+        const add = lv === 1 ? 4 : lv === 2 ? 7 : 10;
         for (const g of this.glasses) {
           if (!g.consumed) g.proof += add;
         }
@@ -493,7 +493,7 @@ export class DrunkenEngine {
         break;
       }
       case 'blood_toast': {
-        const pct = lv === 1 ? 0.25 : lv === 2 ? 0.35 : 0.45;
+        const pct = lv === 1 ? 0.2 : lv === 2 ? 0.28 : 0.36;
         const transfer = Math.max(6, Math.round(this.playerDrunk * pct));
         this.playerDrunk = Math.max(0, this.playerDrunk - transfer);
         this.goddessDrunk += Math.round(transfer * this.goddessVulnMult);
@@ -503,7 +503,7 @@ export class DrunkenEngine {
       }
       case 'abyss_raise':
         if (target1) {
-          const mult = lv === 1 ? 3 : lv === 2 ? 4 : 5;
+          const mult = lv === 1 ? 2 : lv === 2 ? 2.5 : 3;
           target1.multiplier *= mult;
           target1.revealed = true;
           target1.taggedBy = `x${Number(target1.multiplier.toFixed(1))}`;
@@ -516,7 +516,7 @@ export class DrunkenEngine {
         for (const g of this.glasses) {
           if (!g.consumed) g.revealed = true;
         }
-        const mult = lv === 1 ? 1.5 : lv === 2 ? 1.75 : 2.0;
+        const mult = lv === 1 ? 1.3 : lv === 2 ? 1.45 : 1.65;
         this.goddessVulnMult = Math.max(this.goddessVulnMult, mult);
         this.addLog(`【🩸规则撕裂 Lv.${lv}】透视全场！女神本回合受到醉意 +${Math.round((mult - 1) * 100)}%！`, 'danger');
         break;
