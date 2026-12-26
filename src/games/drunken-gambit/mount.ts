@@ -83,7 +83,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
   const audio = new TavernAudio();
   audio.configure(save.audioEnabled, save.audioVolume);
 
-  let activeModal: 'none' | 'endings' | 'achievements' | 'leaderboard' | 'rules' = 'none';
+  let activeModal: 'none' | 'endings' | 'achievements' | 'leaderboard' | 'rules' | 'pouring' = 'none';
 
   const engine = new DrunkenEngine(save, audio, () => render());
 
@@ -299,7 +299,14 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         <!-- Center Velvet Table -->
         <div class="dg-table">
           <div class="dg-roster-wrap">
-            <span class="dg-roster-label">本轮酒单 (3选2 · 已饮 ${engine.consumedThisTray}/2)</span>
+            <div class="dg-roster-top">
+              <span class="dg-roster-label">本轮酒单 (3选2 · 已饮 ${engine.consumedThisTray}/2)</span>
+              ${
+                engine.phase !== 'preview'
+                  ? `<button class="dg-btn-ghost dg-btn-xs" data-act="open-pouring">🔍 查看配酒阶段详情</button>`
+                  : ''
+              }
+            </div>
             <div class="dg-roster-bar">${rosterHtml}</div>
           </div>
           <div class="dg-turn-banner">${targetHint}</div>
@@ -502,6 +509,44 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
 
   function renderModal(): string {
     if (activeModal === 'none') return '';
+    if (activeModal === 'pouring') {
+      const cards = engine.trayRoster
+        .map((item, idx) => {
+          const d = DRINKS[item.drinkId];
+          const grant = d.grantCard ? TRICK_CARDS[d.grantCard] : null;
+          const previewSlot: GlassSlot = {
+            uid: idx,
+            drinkId: item.drinkId,
+            proof: item.baseProof,
+            multiplier: 1,
+            revealed: true,
+            consumed: false,
+          };
+          return `
+            <div class="dg-pouring-card${item.consumed ? ' used' : ''}" style="--drink-color:${d.color}">
+              <div class="dg-pouring-status">${item.consumed ? (item.consumedBy === 'player' ? '✓ 你已饮用' : '✓ 醺儿已饮用') : '● 仍在桌上'}</div>
+              ${renderGlassSvg(previewSlot)}
+              <div class="dg-pouring-name">${d.name}</div>
+              <div class="dg-pouring-deg">${item.baseProof >= 0 ? `+${item.baseProof}°` : `${item.baseProof}°`}</div>
+              <p class="dg-pouring-desc">${d.desc}</p>
+              ${grant ? `<div class="dg-glass-grant">饮用赠: ${grant.icon} ${grant.name}</div>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+      return `
+        <div class="dg-modal-bg" data-act="close-modal">
+          <div class="dg-modal wide" onclick="event.stopPropagation()">
+            <div class="dg-modal-head">
+              <h3>🔍 本轮配酒阶段原酒一览（已洗牌打乱位置）</h3>
+              <button class="dg-btn-ghost" data-act="close-modal">✕</button>
+            </div>
+            <p class="dg-pouring-tip">以下为本轮配酒阶段生成的 3 杯原酒及其状态，可对照场上已透视/已饮酒杯进行排除推理。</p>
+            <div class="dg-pouring-grid">${cards}</div>
+          </div>
+        </div>
+      `;
+    }
     if (activeModal === 'rules') {
       return `
         <div class="dg-modal-bg" data-act="close-modal">
@@ -597,7 +642,10 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         else if (act === 'retry-candle') engine.retryAfterCandleLoss();
         else if (act === 'buy-candle') engine.buyCandleUpgrade();
         else if (act === 'buy-hand') engine.buyHandUpgrade();
-        else if (act === 'open-rules') {
+        else if (act === 'open-pouring') {
+          activeModal = 'pouring';
+          render();
+        } else if (act === 'open-rules') {
           activeModal = 'rules';
           render();
         } else if (act === 'open-endings') {

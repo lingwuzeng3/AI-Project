@@ -350,6 +350,77 @@
   border-bottom: 1px solid rgba(212, 175, 55, 0.22);
 }
 
+.dg-roster-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dg-btn-xs {
+  padding: 3px 10px;
+  font-size: 11px;
+}
+
+.dg-pouring-tip {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: #d6b2bc;
+}
+
+.dg-pouring-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .dg-pouring-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dg-pouring-card {
+  background: rgba(28, 7, 15, 0.9);
+  border: 1.5px solid color-mix(in srgb, var(--drink-color, #fbbf24) 55%, transparent);
+  border-radius: 14px;
+  padding: 12px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dg-pouring-card.used {
+  opacity: 0.5;
+}
+
+.dg-pouring-status {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.dg-pouring-name {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.dg-pouring-deg {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fbbf24;
+}
+
+.dg-pouring-desc {
+  margin: 2px 0 4px;
+  font-size: 11.5px;
+  color: #d6b2bc;
+  line-height: 1.4;
+}
+
 .dg-roster-label {
   font-size: 11px;
   font-weight: 800;
