@@ -1,6 +1,15 @@
 import { achievements } from '../../hub/achievements';
 import { TavernAudio } from './audio';
-import { BASIC_CARD_POOL, DRINKS, ENDINGS, GODDESS_LINES, RELICS, TRICK_CARDS } from './data';
+import {
+  BASIC_CARD_POOL,
+  DRINKS,
+  ENDINGS,
+  GODDESS_CURSE_LIST,
+  GODDESS_CURSES,
+  GODDESS_LINES,
+  RELICS,
+  TRICK_CARDS,
+} from './data';
 import { persistDrunkenSave, recordDrunkenRun, unlockEnding } from './save';
 import {
   DrinkId,
@@ -9,6 +18,7 @@ import {
   EndingId,
   ExecutionCutIn,
   GlassSlot,
+  GoddessCurseId,
   GoddessMood,
   HandCard,
   RelicId,
@@ -33,9 +43,12 @@ export class DrunkenEngine {
   public candles = 2;
   public maxCandles = 2;
   public playerDrunk = 0;
-  public playerMaxDrunk = 100;
+  public playerMaxDrunk = 55;
   public goddessDrunk = 0;
-  public goddessMaxDrunk = 100;
+  public goddessMaxDrunk = 55;
+
+  public activeCurses: GoddessCurseId[] = [];
+  public pendingCurse: GoddessCurseId | null = null;
 
   public playerShield = false;
   public goddessDoubleGulp = false;
@@ -77,6 +90,10 @@ export class DrunkenEngine {
     return this.save.relics.includes(id);
   }
 
+  public hasCurse(id: GoddessCurseId): boolean {
+    return this.activeCurses.includes(id);
+  }
+
   public get maxHandSize(): number {
     return 3 + this.save.maxHandBonus;
   }
@@ -105,7 +122,7 @@ export class DrunkenEngine {
     this.runOverdrunks = 0;
     this.maxCandles = 2 + this.save.maxCandlesBonus;
     this.candles = this.maxCandles;
-    this.playerMaxDrunk = 100 + (this.hasRelic('goddess_shard') ? 15 : 0);
+    this.playerMaxDrunk = 55 + (this.hasRelic('goddess_shard') ? 10 : 0);
     this.logs = [];
     this.activeEnding = null;
     this.executionCutIn = null;
@@ -115,7 +132,9 @@ export class DrunkenEngine {
   public startRound(): void {
     this.playerDrunk = 0;
     this.goddessDrunk = 0;
-    this.goddessMaxDrunk = 100 + (this.round - 1) * 18;
+    this.goddessMaxDrunk = 55 + (this.round - 1) * 12;
+    this.activeCurses = [];
+    this.pendingCurse = null;
     this.playerShield = false;
     this.goddessDoubleGulp = false;
     this.goddessVulnMult = 1.0;
@@ -145,16 +164,18 @@ export class DrunkenEngine {
     const picked: DrinkId[] = [];
 
     // 1 safe/low drink, 1 medium/random drink, 1 high-proof drink
-    const lows = pool.filter((id) => DRINKS[id].proof <= 6);
-    const highs = pool.filter((id) => DRINKS[id].proof >= 20);
+    const lows = pool.filter((id) => DRINKS[id].proof <= 5);
+    const highs = pool.filter((id) => DRINKS[id].proof >= 15);
     picked.push(lows[Math.floor(Math.random() * lows.length)] ?? 'water');
     picked.push(highs[Math.floor(Math.random() * highs.length)] ?? 'hellfire');
     picked.push(pool[Math.floor(Math.random() * pool.length)]);
 
+    const volatileBonus = this.hasCurse('curse_volatile') ? 3 : 0;
+
     this.glasses = picked.map((drinkId) => ({
       uid: this.nextUid++,
       drinkId,
-      proof: DRINKS[drinkId].proof,
+      proof: DRINKS[drinkId].proof + volatileBonus,
       multiplier: 1,
       revealed: true,
       consumed: false,
@@ -162,7 +183,7 @@ export class DrunkenEngine {
 
     this.trayRoster = picked.map((drinkId) => ({
       drinkId,
-      baseProof: DRINKS[drinkId].proof,
+      baseProof: DRINKS[drinkId].proof + volatileBonus,
       consumed: false,
     }));
 
@@ -208,8 +229,8 @@ export class DrunkenEngine {
         g.revealed = false;
       }
       this.shuffleArray(this.glasses);
-      // Supplement 1 random basic card each tray (capped by tight hand limit)
-      if (this.trayCount > 1) {
+      // Supplement 1 random basic card each tray unless curse_no_basic is active
+      if (this.trayCount > 1 && !this.hasCurse('curse_no_basic')) {
         this.drawBasicCards(1);
       }
       this.cardsPlayedThisTurn = 0;
@@ -239,6 +260,7 @@ export class DrunkenEngine {
 
   public canPlayCard(card: HandCard): boolean {
     if (this.phase !== 'player_turn') return false;
+    if (this.hasCurse('curse_card_limit') && this.cardsPlayedThisTurn >= 1) return false;
     const def = TRICK_CARDS[card.cardId];
     if (def.drunkThreshold && this.playerDrunkPct < def.drunkThreshold) return false;
     const unconsumed = this.glasses.filter((g) => !g.consumed).length;
@@ -389,8 +411,8 @@ export class DrunkenEngine {
         }
         break;
       case 'sober_pill':
-        this.playerDrunk = Math.max(0, this.playerDrunk - 12);
-        this.addLog('【醒酒护符】清醒了不少，自身醉意 -12°！', 'player');
+        this.playerDrunk = Math.max(0, this.playerDrunk - 8);
+        this.addLog('【醒酒护符】清醒了不少，自身醉意 -8°！', 'player');
         break;
       case 'shield':
         this.playerShield = true;
@@ -406,12 +428,12 @@ export class DrunkenEngine {
         break;
       case 'amplify_all':
         for (const g of this.glasses) {
-          if (!g.consumed) g.proof += 6;
+          if (!g.consumed) g.proof += 4;
         }
-        this.addLog('【酒气升腾】场上所有未饮酒杯基础度数 +6°！', 'gold');
+        this.addLog('【酒气升腾】场上所有未饮酒杯基础度数 +4°！', 'gold');
         break;
       case 'blood_toast': {
-        const transfer = Math.max(8, Math.round(this.playerDrunk * 0.25));
+        const transfer = Math.max(6, Math.round(this.playerDrunk * 0.25));
         this.playerDrunk = Math.max(0, this.playerDrunk - transfer);
         this.goddessDrunk += Math.round(transfer * this.goddessVulnMult);
         this.goddessMood = 'flustered';
@@ -465,24 +487,26 @@ export class DrunkenEngine {
     let delta = Math.round(glass.proof * glass.multiplier);
 
     if (drinker === 'player') {
+      if (this.hasCurse('curse_heavy_hand') && delta >= 0) {
+        delta += 3;
+      }
       if (this.playerShield && delta > 0) {
         delta = Math.round(delta * 0.5);
         this.playerShield = false;
       }
       this.playerDrunk = Math.max(0, this.playerDrunk + delta);
       if (drinkDef.special === 'lust') {
-        this.goddessDrunk += 6;
+        this.goddessDrunk += 4;
       } else if (drinkDef.special === 'greed') {
         this.save.coins += 25;
         persistDrunkenSave(this.save);
         this.addLog('【贪婪鎏金】触发效果，获得 +25 金币！', 'gold');
       }
 
-      if (delta >= 18) {
+      if (delta >= 12) {
         this.audio.playHeavyHit();
         this.goddessMood = 'yandere';
         this.goddessSpeech = this.pickLine(GODDESS_LINES.playerHeavy);
-        this.audio.speak(this.goddessSpeech, 'yandere');
       } else {
         this.audio.playClink();
         this.goddessSpeech = this.pickLine(GODDESS_LINES.playerSafe);
@@ -490,27 +514,28 @@ export class DrunkenEngine {
 
       this.addLog(
         `你饮下【${drinkDef.name}】，醉意 ${delta >= 0 ? '+' : ''}${delta}°（当前 ${this.playerDrunk}/${this.playerMaxDrunk}°）`,
-        delta >= 18 ? 'danger' : 'player'
+        delta >= 12 ? 'danger' : 'player'
       );
 
-      // Authentic mechanic: only mid/high & sin drinks grant their signature special card!
       if (this.playerDrunk < this.playerMaxDrunk && drinkDef.grantCard) {
         this.grantSpecificCard(drinkDef.grantCard);
       }
     } else {
       if (delta > 0) {
         delta = Math.round(delta * this.goddessVulnMult);
+        if (this.hasCurse('curse_goddess_resist')) {
+          delta = Math.max(0, delta - 2);
+        }
       }
       this.goddessDrunk = Math.max(0, this.goddessDrunk + delta);
       if (drinkDef.special === 'lust') {
-        this.playerDrunk += 6;
+        this.playerDrunk += 4;
       }
 
-      if (delta >= 18) {
+      if (delta >= 12) {
         this.audio.playHeavyHit();
         this.goddessMood = this.goddessDrunkPct >= 70 ? 'wasted' : 'flustered';
         this.goddessSpeech = this.pickLine(GODDESS_LINES.goddessHeavy);
-        this.audio.speak(this.goddessSpeech, this.goddessMood);
       } else {
         this.audio.playClink();
         this.goddessMood = this.goddessDrunkPct >= 55 ? 'tipsy' : 'smug';
@@ -518,7 +543,7 @@ export class DrunkenEngine {
       }
       this.addLog(
         `绯月·醺儿饮下【${drinkDef.name}】，醉意 ${delta >= 0 ? '+' : ''}${delta}°（当前 ${this.goddessDrunk}/${this.goddessMaxDrunk}°）`,
-        delta >= 18 ? 'gold' : 'goddess'
+        delta >= 12 ? 'gold' : 'goddess'
       );
     }
   }
@@ -536,6 +561,19 @@ export class DrunkenEngine {
       this.onUpdate();
       setTimeout(() => {
         if (this.phase === 'shuffling') {
+          // Every 3 trays: Goddess proposes a negative rule ("醺诡" / Femme's Curse)!
+          if (this.trayCount > 0 && this.trayCount % 3 === 0) {
+            const available = GODDESS_CURSE_LIST.filter((c) => !this.activeCurses.includes(c.id));
+            if (available.length > 0) {
+              this.pendingCurse = available[Math.floor(Math.random() * available.length)].id;
+              this.goddessMood = 'yandere';
+              this.goddessSpeech = '已经喝了三轮呢～现在该加一条我的「醺诡」规则咯！';
+              this.audio.playForbidden();
+              this.phase = 'curse_pick';
+              this.onUpdate();
+              return;
+            }
+          }
           this.pourNewTray();
         }
       }, 1450);
@@ -557,6 +595,32 @@ export class DrunkenEngine {
       this.phase = 'player_turn';
       this.onUpdate();
     }
+  }
+
+  public acceptPendingCurse(): void {
+    if (this.phase !== 'curse_pick' || !this.pendingCurse) return;
+    const def = GODDESS_CURSES[this.pendingCurse];
+    this.activeCurses.push(this.pendingCurse);
+    this.pendingCurse = null;
+    this.audio.playCard();
+    this.addLog(`【醺诡生效 · ${def.icon} ${def.name}】${def.desc}`, 'danger');
+    this.pourNewTray();
+  }
+
+  public rerollPendingCurse(): void {
+    if (this.phase !== 'curse_pick' || !this.pendingCurse) return;
+    const cost = 20;
+    if (this.save.coins < cost) return;
+    const candidates = GODDESS_CURSE_LIST.filter(
+      (c) => !this.activeCurses.includes(c.id) && c.id !== this.pendingCurse
+    );
+    if (candidates.length === 0) return;
+    this.save.coins -= cost;
+    persistDrunkenSave(this.save);
+    this.pendingCurse = candidates[Math.floor(Math.random() * candidates.length)].id;
+    this.audio.playShuffle();
+    this.addLog(`花费 ${cost} 金币重掷了醺儿的负面规则！`, 'gold');
+    this.onUpdate();
   }
 
   private advanceAfterPlayerAction(): void {
@@ -588,15 +652,15 @@ export class DrunkenEngine {
         this.addLog('【女神诡术 · 暗夜重洗】绯月·醺儿打乱并遮蔽了剩余酒杯！', 'danger');
       } else if (roll < 0.72) {
         const pick = remaining[Math.floor(Math.random() * remaining.length)];
-        pick.proof += 6;
+        pick.proof += 4;
         this.audio.playCard();
         this.goddessActionHint = '绯月·醺儿发动【魔焰加烈】，偷偷加重了一杯酒！';
-        this.addLog('【女神诡术 · 魔焰加烈】她偷偷给某杯酒加了 +6° 烈度！', 'danger');
+        this.addLog('【女神诡术 · 魔焰加烈】她偷偷给某杯酒加了 +4° 烈度！', 'danger');
       } else {
-        this.playerDrunk += 4;
+        this.playerDrunk += 3;
         this.audio.playHeavyHit();
         this.goddessActionHint = '绯月·醺儿发动【魅惑微醺】，你的醉意上升了！';
-        this.addLog('【女神诡术 · 魅惑微醺】浓郁酒香扑面而来，你醉意 +4°！', 'danger');
+        this.addLog('【女神诡术 · 魅惑微醺】浓郁酒香扑面而来，你醉意 +3°！', 'danger');
         if (this.checkRoundEnd()) return;
       }
       this.onUpdate();
@@ -685,7 +749,7 @@ export class DrunkenEngine {
 
   private handleRoundWin(): void {
     const excess = this.goddessDrunk - this.goddessMaxDrunk;
-    const overThreshold = this.hasRelic('golden_chalice') ? 12 : 15;
+    const overThreshold = this.hasRelic('golden_chalice') ? 8 : 10;
     const isOverdrunk = excess >= overThreshold;
 
     this.streak++;

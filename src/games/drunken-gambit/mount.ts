@@ -1,7 +1,7 @@
 import './drunken.css';
 import { achievements } from '../../hub/achievements';
 import { TavernAudio } from './audio';
-import { DRINKS, ENDING_LIST, ENDINGS, RELICS, TRICK_CARDS } from './data';
+import { DRINKS, ENDING_LIST, ENDINGS, GODDESS_CURSES, RELICS, TRICK_CARDS } from './data';
 import { DrunkenEngine } from './engine';
 import { loadDrunkenSave, persistDrunkenSave } from './save';
 import { DrinkId, GlassSlot, GoddessMood, TrickCardId } from './types';
@@ -274,6 +274,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       .map((l) => `<div class="dg-log-item tone-${l.tone}">${l.text}</div>`)
       .join('');
 
+    const cursesHtml = engine.activeCurses
+      .map((cid) => {
+        const c = GODDESS_CURSES[cid];
+        return `<span class="dg-curse-pill" title="${c.desc}">${c.icon} ${c.name}</span>`;
+      })
+      .join('');
+    const curseStep = ((engine.trayCount - 1) % 3) + 1;
+    const canViewPouring = engine.phase !== 'preview' && !engine.hasCurse('curse_blur_roster');
+
     return `
       <div class="dg-arena">
         <!-- Goddess Panel -->
@@ -282,13 +291,16 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
           <div class="dg-goddess-info">
             <div class="dg-goddess-head">
               <strong>绯月·醺儿 · 酒之女神</strong>
-              <span class="dg-round-tag">第 ${engine.round} 轮 · 连胜 ${engine.streak} · 积分 ${engine.runScore}</span>
+              <span class="dg-round-tag">第 ${engine.round} 轮 · 连胜 ${engine.streak} · 醺诡进度 ${curseStep}/3</span>
             </div>
             <div class="dg-speech">“${engine.goddessSpeech}”</div>
             <div class="dg-meter-row">
               <span>女神醉意 ${engine.goddessDrunk} / ${engine.goddessMaxDrunk}°</span>
-              ${engine.goddessDoubleGulp ? '<span class="dg-status-tag">🥂 双杯连饮生效</span>' : ''}
-              ${engine.goddessVulnMult > 1 ? '<span class="dg-status-tag danger">⚡ 易醉 +50%</span>' : ''}
+              <div class="dg-curse-list">
+                ${cursesHtml}
+                ${engine.goddessDoubleGulp ? '<span class="dg-status-tag">🥂 双杯连饮</span>' : ''}
+                ${engine.goddessVulnMult > 1 ? '<span class="dg-status-tag danger">⚡ 易醉 +50%</span>' : ''}
+              </div>
             </div>
             <div class="dg-meter-track">
               <div class="dg-meter-fill goddess" style="width:${Math.min(100, engine.goddessDrunkPct)}%"></div>
@@ -302,15 +314,33 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             <div class="dg-roster-top">
               <span class="dg-roster-label">本轮酒单 (3选2 · 已饮 ${engine.consumedThisTray}/2)</span>
               ${
-                engine.phase !== 'preview'
+                canViewPouring
                   ? `<button class="dg-btn-ghost dg-btn-xs" data-act="open-pouring">🔍 查看配酒阶段详情</button>`
-                  : ''
+                  : engine.hasCurse('curse_blur_roster') && engine.phase !== 'preview'
+                    ? `<span class="dg-curse-pill">🌫️ 醉眼迷雾：详情已封锁</span>`
+                    : ''
               }
             </div>
             <div class="dg-roster-bar">${rosterHtml}</div>
           </div>
           <div class="dg-turn-banner">${targetHint}</div>
           <div class="dg-glasses-row">${glassesHtml}</div>
+
+          ${
+            engine.phase === 'curse_pick' && engine.pendingCurse
+              ? `
+                <div class="dg-result-box curse">
+                  <div class="dg-badge">每 3 回合 · 醺诡降临</div>
+                  <h3>${GODDESS_CURSES[engine.pendingCurse].icon} 负面规则：${GODDESS_CURSES[engine.pendingCurse].name}</h3>
+                  <p>${GODDESS_CURSES[engine.pendingCurse].desc}</p>
+                  <div class="dg-result-btns">
+                    <button class="dg-btn-primary" data-act="accept-curse">接受规则（免费）</button>
+                    <button class="dg-btn-gold" data-act="reroll-curse" ${save.coins < 20 ? 'disabled' : ''}>🎲 花费 🪙 20 重掷规则</button>
+                  </div>
+                </div>
+              `
+              : ''
+          }
 
           ${
             engine.phase === 'preview'
@@ -642,6 +672,8 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
         else if (act === 'retry-candle') engine.retryAfterCandleLoss();
         else if (act === 'buy-candle') engine.buyCandleUpgrade();
         else if (act === 'buy-hand') engine.buyHandUpgrade();
+        else if (act === 'accept-curse') engine.acceptPendingCurse();
+        else if (act === 'reroll-curse') engine.rerollPendingCurse();
         else if (act === 'open-pouring') {
           activeModal = 'pouring';
           render();

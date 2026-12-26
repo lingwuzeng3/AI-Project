@@ -37,12 +37,28 @@ export type EndingId =
 
 export type GoddessMood = 'smug' | 'tipsy' | 'flustered' | 'wasted' | 'yandere';
 
+export type GoddessCurseId =
+  | 'curse_heavy_hand'
+  | 'curse_card_limit'
+  | 'curse_goddess_resist'
+  | 'curse_no_basic'
+  | 'curse_volatile'
+  | 'curse_blur_roster';
+
+export interface GoddessCurseDef {
+  id: GoddessCurseId;
+  name: string;
+  icon: string;
+  desc: string;
+}
+
 export type DuelPhase =
   | 'title'
   | 'preview'       // Show drink composition, allow reroll
   | 'shuffling'     // Animate cups shuffling
   | 'player_turn'   // Player plays cards & picks a glass
   | 'goddess_turn'  // Goddess plays counter-card & picks a glass
+  | 'curse_pick'    // Every 3 trays: Goddess proposes a debuff (accept or reroll with coins)
   | 'round_win'     // Goddess passed out -> go to Dark Bar or Ending
   | 'round_lose'    // Player passed out -> lose candle or Bad Ending
   | 'bar'           // Interactive Dark Tavern Bar intermission

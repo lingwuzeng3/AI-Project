@@ -332,6 +332,29 @@
   color: #7dd3fc;
 }
 
+.dg-curse-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.dg-curse-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(190, 18, 60, 0.28);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  color: #fecdd3;
+}
+
+.dg-result-box.curse {
+  border-color: #f43f5e;
+  background: linear-gradient(160deg, rgba(48, 8, 22, 0.96), rgba(14, 3, 8, 0.96));
+  box-shadow: 0 0 28px rgba(225, 29, 72, 0.35);
+}
+
 .dg-table {
   background: radial-gradient(circle at 50% 45%, #3a0d1d 0%, #1d060e 75%);
   border: 2px solid rgba(212, 175, 55, 0.45);
