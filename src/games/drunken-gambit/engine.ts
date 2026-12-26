@@ -194,7 +194,12 @@ export class DrunkenEngine {
     this.pourNewTray();
   }
 
-  public pourNewTray(): void {
+  public pourNewTray(keepTurnCurse = false): void {
+    // Goddess curses only last for the single turn (tray) they are triggered on!
+    if (!keepTurnCurse) {
+      this.activeCurses = [];
+    }
+
     const pool = this.save.unlockedDrinks;
     const picked: DrinkId[] = [];
 
@@ -237,7 +242,7 @@ export class DrunkenEngine {
       this.freeRerolls--;
       this.audio.playShuffle();
       this.addLog('使用免费换酒重新配制 3 杯酒单！', 'info');
-      this.pourNewTray();
+      this.pourNewTray(true);
       return;
     }
     const cost = 10;
@@ -246,7 +251,7 @@ export class DrunkenEngine {
     persistDrunkenSave(this.save);
     this.audio.playShuffle();
     this.addLog(`花费 ${cost} 金币重新换酒！`, 'info');
-    this.pourNewTray();
+    this.pourNewTray(true);
   }
 
   public beginShuffle(): void {
@@ -474,17 +479,14 @@ export class DrunkenEngine {
         break;
       }
       case 'purge_curse': {
-        const removeCount = lv >= 3 ? 2 : 1;
-        const removed: string[] = [];
-        for (let i = 0; i < removeCount && this.activeCurses.length > 0; i++) {
-          const cid = this.activeCurses.shift()!;
-          removed.push(GODDESS_CURSES[cid].name);
-        }
-        const backlash = lv === 1 ? 6 : lv === 2 ? 11 : 16;
+        const hadCurse = this.activeCurses.length > 0;
+        const removedNames = this.activeCurses.map((cid) => GODDESS_CURSES[cid].name);
+        this.activeCurses = [];
+        const backlash = lv === 1 ? 8 : lv === 2 ? 14 : 20;
         this.goddessDrunk += Math.round(backlash * this.goddessVulnMult);
         this.goddessMood = 'flustered';
         this.addLog(
-          `【✝️破诡圣印 Lv.${lv}】${removed.length > 0 ? `净化【${removed.join('、')}】并` : ''}反伤女神 +${backlash}° 醉意！`,
+          `【✝️破诡圣印 Lv.${lv}】${hadCurse ? `净化本回合【${removedNames.join('、')}】并` : ''}反伤女神 +${backlash}° 醉意！`,
           'gold'
         );
         break;
@@ -535,11 +537,13 @@ export class DrunkenEngine {
       this.save.coins += drinkCoins;
       persistDrunkenSave(this.save);
 
-      if (drinkDef.special === 'lust') {
+      if (drinkDef.special === 'wrath') {
+        this.goddessDrunk += 3;
+      } else if (drinkDef.special === 'lust') {
         this.goddessDrunk += 4;
       } else if (drinkDef.special === 'gluttony') {
-        addPlayerXp(this.save, 25);
-        this.addLog('【暴食深渊】触发特效，额外获得 +25 经验！', 'gold');
+        addPlayerXp(this.save, 30);
+        this.addLog('【暴食深渊】触发特效，额外获得 +30 经验！', 'gold');
       } else if (drinkDef.special === 'envy' && this.goddessDrunk < this.playerDrunk) {
         this.goddessDrunk += 5;
         this.addLog('【嫉妒苦艾】女神醉意低于你，令其额外 +5°！', 'gold');
@@ -576,7 +580,9 @@ export class DrunkenEngine {
         }
       }
       this.goddessDrunk = Math.max(0, this.goddessDrunk + delta);
-      if (drinkDef.special === 'lust') {
+      if (drinkDef.special === 'wrath') {
+        this.playerDrunk += 3;
+      } else if (drinkDef.special === 'lust') {
         this.playerDrunk += 4;
       }
 
@@ -608,19 +614,18 @@ export class DrunkenEngine {
       this.onUpdate();
       setTimeout(() => {
         if (this.phase === 'shuffling') {
+          // Every 3 trays: Goddess proposes a single-turn negative debuff!
           if (this.trayCount > 0 && this.trayCount % 3 === 0) {
-            const available = GODDESS_CURSE_LIST.filter((c) => !this.activeCurses.includes(c.id));
-            if (available.length > 0) {
-              this.pendingCurse = available[Math.floor(Math.random() * available.length)].id;
-              this.goddessMood = 'yandere';
-              this.goddessSpeech = '已经喝了三轮呢～现在该加一条我的「醺诡」规则咯！';
-              this.audio.playForbidden();
-              this.phase = 'curse_pick';
-              this.onUpdate();
-              return;
-            }
+            this.pendingCurse =
+              GODDESS_CURSE_LIST[Math.floor(Math.random() * GODDESS_CURSE_LIST.length)].id;
+            this.goddessMood = 'yandere';
+            this.goddessSpeech = '已经喝了三轮呢～下回合试试我的「醺诡」负面规则吧！';
+            this.audio.playForbidden();
+            this.phase = 'curse_pick';
+            this.onUpdate();
+            return;
           }
-          this.pourNewTray();
+          this.pourNewTray(false);
         }
       }, 1400);
       return;
@@ -646,26 +651,24 @@ export class DrunkenEngine {
   public acceptPendingCurse(): void {
     if (this.phase !== 'curse_pick' || !this.pendingCurse) return;
     const def = GODDESS_CURSES[this.pendingCurse];
-    this.activeCurses.push(this.pendingCurse);
+    this.activeCurses = [this.pendingCurse];
     this.pendingCurse = null;
     this.audio.playCard();
-    this.addLog(`【醺诡生效 · ${def.icon} ${def.name}】${def.desc}`, 'danger');
-    this.pourNewTray();
+    this.addLog(`【本回合醺诡 · ${def.icon} ${def.name}】${def.desc}`, 'danger');
+    this.pourNewTray(true);
   }
 
   public rerollPendingCurse(): void {
     if (this.phase !== 'curse_pick' || !this.pendingCurse) return;
     const cost = 15;
     if (this.save.coins < cost) return;
-    const candidates = GODDESS_CURSE_LIST.filter(
-      (c) => !this.activeCurses.includes(c.id) && c.id !== this.pendingCurse
-    );
+    const candidates = GODDESS_CURSE_LIST.filter((c) => c.id !== this.pendingCurse);
     if (candidates.length === 0) return;
     this.save.coins -= cost;
     persistDrunkenSave(this.save);
     this.pendingCurse = candidates[Math.floor(Math.random() * candidates.length)].id;
     this.audio.playShuffle();
-    this.addLog(`花费 ${cost} 金币重掷了醺儿的负面规则！`, 'gold');
+    this.addLog(`花费 ${cost} 金币重掷了本回合的负面规则！`, 'gold');
     this.onUpdate();
   }
 

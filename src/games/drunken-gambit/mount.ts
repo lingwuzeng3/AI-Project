@@ -450,7 +450,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             engine.phase === 'curse_pick' && engine.pendingCurse
               ? `
                 <div class="dg-result-box curse">
-                  <div class="dg-badge">每 3 回合 · 醺诡降临</div>
+                  <div class="dg-badge">每 3 回合 · 本回合醺诡降临（仅下回合生效）</div>
                   <h3>${GODDESS_CURSES[engine.pendingCurse].icon} 负面规则：${GODDESS_CURSES[engine.pendingCurse].name}</h3>
                   <p>${GODDESS_CURSES[engine.pendingCurse].desc}</p>
                   <div class="dg-result-btns">
