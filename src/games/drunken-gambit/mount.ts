@@ -232,7 +232,7 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             ${isGoddessPicking ? `<div class="dg-glass-tag pick">醺儿选中!</div>` : g.taggedBy ? `<div class="dg-glass-tag">${g.taggedBy}</div>` : ''}
             ${renderGlassSvg(g)}
             <div class="dg-glass-name">${g.consumed ? (g.consumedBy === 'player' ? '你已饮尽' : '女神已饮尽') : g.revealed ? drink.name : '未知酒液'}</div>
-            <div class="dg-glass-proof ${effProof >= 20 ? 'lethal' : effProof <= 0 ? 'safe' : ''}">
+            <div class="dg-glass-proof ${!g.consumed && g.revealed ? (effProof >= 20 ? 'lethal' : effProof <= 0 ? 'safe' : '') : ''}">
               ${g.consumed ? '—' : g.revealed ? `${effProof >= 0 ? '+' : ''}${effProof}°` : '???°'}
             </div>
             ${
