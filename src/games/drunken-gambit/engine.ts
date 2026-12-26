@@ -18,6 +18,7 @@ import {
 } from './data';
 import { addPlayerXp, persistDrunkenSave, recordDrunkenRun, unlockEnding } from './save';
 import {
+  ActiveCurse,
   DrinkId,
   DrunkenModeId,
   DrunkenSaveData,
@@ -61,7 +62,7 @@ export class DrunkenEngine {
   public goddessDrunk = 0;
   public goddessMaxDrunk = 100;
 
-  public activeCurses: GoddessCurseId[] = [];
+  public activeCurses: ActiveCurse[] = [];
   public pendingCurse: GoddessCurseId | null = null;
 
   public playerShieldReduction = 0; // 0, 0.75, 1.0
@@ -111,7 +112,42 @@ export class DrunkenEngine {
   }
 
   public hasCurse(id: GoddessCurseId): boolean {
-    return this.activeCurses.includes(id);
+    return this.activeCurses.some((c) => c.id === id);
+  }
+
+  public getHellCurseTier(): 0 | 1 | 2 {
+    if (this.gameMode !== 'hell99') return 0;
+    if (this.round > 50) return 2;
+    if (this.round > 25) return 1;
+    return 0;
+  }
+
+  public getCurseDynamicDesc(id: GoddessCurseId): string {
+    const tier = this.getHellCurseTier();
+    const durText = tier === 2 ? '持续 2 轮·可叠加' : '本回合';
+    switch (id) {
+      case 'curse_heavy_hand': {
+        const mult = tier === 2 ? 3 : tier === 1 ? 2.5 : 2;
+        const flat = tier === 2 ? 20 : tier === 1 ? 15 : 10;
+        return `【${durText}】你饮酒受到的醉意 x${mult} 并额外 +${flat}°！`;
+      }
+      case 'curse_card_limit':
+        return `【${durText}】封印所有普通酒诡卡（仅【破诡圣印】可强行破封）！`;
+      case 'curse_goddess_resist': {
+        const pct = tier === 2 ? 70 : tier === 1 ? 60 : 50;
+        return `【${durText}】绯月·醺儿受到的所有醉意直接减免 -${pct}%！`;
+      }
+      case 'curse_no_basic': {
+        const drop = tier === 2 ? 2 : 1;
+        return `【${durText}】无法获得任何新卡牌，且立刻随机弃掉 ${drop} 张手牌！`;
+      }
+      case 'curse_volatile': {
+        const mult = tier === 2 ? 3 : tier === 1 ? 2.5 : 2;
+        return `【${durText}】配出的 3 杯酒基础度数全部 x${mult}！`;
+      }
+      case 'curse_blur_roster':
+        return `【${durText}】完全遮蔽酒单与配酒详情，且禁用【透视之眼】！`;
+    }
   }
 
   public getCardLevel(id: TrickCardId): number {
@@ -205,9 +241,11 @@ export class DrunkenEngine {
   }
 
   public pourNewTray(keepTurnCurse = false): void {
-    // Goddess curses only last for the single turn (tray) they are triggered on!
+    // Decrement curse durations on new tray; remove expired curses!
     if (!keepTurnCurse) {
-      this.activeCurses = [];
+      this.activeCurses = this.activeCurses
+        .map((c) => ({ ...c, remainingTrays: c.remainingTrays - 1 }))
+        .filter((c) => c.remainingTrays > 0);
     }
 
     const pool = this.save.unlockedDrinks;
@@ -219,11 +257,12 @@ export class DrunkenEngine {
     picked.push(highs[Math.floor(Math.random() * highs.length)] ?? 'crimson');
     picked.push(pool[Math.floor(Math.random() * pool.length)]);
 
-    const volatileMult = this.hasCurse('curse_volatile') ? 2 : 1;
+    const tier = this.getHellCurseTier();
+    const volatileMult = this.hasCurse('curse_volatile') ? (tier === 2 ? 3 : tier === 1 ? 2.5 : 2) : 1;
 
     this.glasses = picked.map((drinkId) => {
       const base = DRINKS[drinkId].proof;
-      const eff = base > 0 ? base * volatileMult : base;
+      const eff = base > 0 ? Math.round(base * volatileMult) : base;
       return {
         uid: this.nextUid++,
         drinkId,
@@ -238,7 +277,7 @@ export class DrunkenEngine {
       const base = DRINKS[drinkId].proof;
       return {
         drinkId,
-        baseProof: base > 0 ? base * volatileMult : base,
+        baseProof: base > 0 ? Math.round(base * volatileMult) : base,
         consumed: false,
       };
     });
@@ -462,7 +501,7 @@ export class DrunkenEngine {
         }
         break;
       case 'sober_pill': {
-        const reduce = lv === 1 ? 6 : lv === 2 ? 11 : 17;
+        const reduce = lv === 1 ? 3 : lv === 2 ? 6 : 10;
         this.playerDrunk = Math.max(0, this.playerDrunk - reduce);
         this.addLog(`【醒酒护符 Lv.${lv}】自身醉意 -${reduce}°！`, 'player');
         break;
@@ -524,13 +563,13 @@ export class DrunkenEngine {
       }
       case 'purge_curse': {
         const hadCurse = this.activeCurses.length > 0;
-        const removedNames = this.activeCurses.map((cid) => GODDESS_CURSES[cid].name);
+        const removedNames = this.activeCurses.map((c) => GODDESS_CURSES[c.id].name);
         this.activeCurses = [];
         const backlash = lv === 1 ? 8 : lv === 2 ? 14 : 20;
         this.goddessDrunk += Math.round(backlash * this.goddessVulnMult);
         this.goddessMood = 'flustered';
         this.addLog(
-          `【✝️破诡圣印 Lv.${lv}】${hadCurse ? `净化本回合【${removedNames.join('、')}】并` : ''}反伤女神 +${backlash}° 醉意！`,
+          `【✝️破诡圣印 Lv.${lv}】${hadCurse ? `净化【${removedNames.join('、')}】并` : ''}反伤女神 +${backlash}° 醉意！`,
           'gold'
         );
         break;
@@ -562,9 +601,13 @@ export class DrunkenEngine {
     const drinkDef = DRINKS[glass.drinkId];
     let delta = Math.round(glass.proof * glass.multiplier);
 
+    const tier = this.getHellCurseTier();
+
     if (drinker === 'player') {
       if (this.hasCurse('curse_heavy_hand') && delta >= 0) {
-        delta = delta * 2 + 10;
+        const mult = tier === 2 ? 3 : tier === 1 ? 2.5 : 2;
+        const flat = tier === 2 ? 20 : tier === 1 ? 15 : 10;
+        delta = Math.round(delta * mult + flat);
       }
       if (this.playerShieldReduction > 0 && delta > 0) {
         delta = Math.round(delta * (1 - this.playerShieldReduction));
@@ -653,7 +696,8 @@ export class DrunkenEngine {
       if (delta > 0) {
         delta = Math.round(delta * this.goddessVulnMult);
         if (this.hasCurse('curse_goddess_resist')) {
-          delta = Math.round(delta * 0.5);
+          const keep = tier === 2 ? 0.3 : tier === 1 ? 0.4 : 0.5;
+          delta = Math.round(delta * keep);
         }
       }
       this.goddessDrunk = Math.max(0, this.goddessDrunk + delta);
@@ -740,15 +784,38 @@ export class DrunkenEngine {
   public acceptPendingCurse(): void {
     if (this.phase !== 'curse_pick' || !this.pendingCurse) return;
     const def = GODDESS_CURSES[this.pendingCurse];
-    this.activeCurses = [this.pendingCurse];
-    if (this.pendingCurse === 'curse_no_basic' && this.hand.length > 0) {
-      const dropIdx = Math.floor(Math.random() * this.hand.length);
-      const dropped = this.hand.splice(dropIdx, 1)[0];
-      this.addLog(`【断供契约】随机弃掉了你的【${TRICK_CARDS[dropped.cardId].name}】！`, 'danger');
+    const tier = this.getHellCurseTier();
+    const duration = tier === 2 ? 2 : 1;
+
+    // In Hell 99 > round 50: curses last 2 trays & stack with existing active curses!
+    if (tier === 2) {
+      // Decrement existing curses first, then stack new one
+      this.activeCurses = this.activeCurses
+        .map((c) => ({ ...c, remainingTrays: c.remainingTrays - 1 }))
+        .filter((c) => c.remainingTrays > 0);
+      const existing = this.activeCurses.find((c) => c.id === this.pendingCurse);
+      if (existing) {
+        existing.remainingTrays = Math.max(existing.remainingTrays, duration);
+      } else {
+        this.activeCurses.push({ id: this.pendingCurse, remainingTrays: duration });
+      }
+    } else {
+      this.activeCurses = [{ id: this.pendingCurse, remainingTrays: duration }];
     }
+
+    if (this.pendingCurse === 'curse_no_basic' && this.hand.length > 0) {
+      const dropN = tier === 2 ? 2 : 1;
+      for (let i = 0; i < dropN && this.hand.length > 0; i++) {
+        const dropIdx = Math.floor(Math.random() * this.hand.length);
+        const dropped = this.hand.splice(dropIdx, 1)[0];
+        this.addLog(`【断供契约】随机弃掉了你的【${TRICK_CARDS[dropped.cardId].name}】！`, 'danger');
+      }
+    }
+
+    const dynDesc = this.getCurseDynamicDesc(this.pendingCurse);
     this.pendingCurse = null;
     this.audio.playCard();
-    this.addLog(`【本回合醺诡 · ${def.icon} ${def.name}】${def.desc}`, 'danger');
+    this.addLog(`【醺诡生效 · ${def.icon} ${def.name}】${dynDesc}`, 'danger');
     this.pourNewTray(true);
   }
 

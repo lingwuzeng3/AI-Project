@@ -427,9 +427,10 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
       .join('');
 
     const cursesHtml = engine.activeCurses
-      .map((cid) => {
-        const c = GODDESS_CURSES[cid];
-        return `<span class="dg-curse-pill" title="${c.desc}">${c.icon} ${c.name}</span>`;
+      .map((ac) => {
+        const c = GODDESS_CURSES[ac.id];
+        const desc = engine.getCurseDynamicDesc(ac.id);
+        return `<span class="dg-curse-pill" title="${desc}">${c.icon} ${c.name}${ac.remainingTrays > 1 ? ` (${ac.remainingTrays}轮)` : ''}</span>`;
       })
       .join('');
     const curseStep = engine.curseCounter;
@@ -488,9 +489,15 @@ export function mountDrunkenGambit(root: HTMLElement, onBackToHub: () => void): 
             engine.phase === 'curse_pick' && engine.pendingCurse
               ? `
                 <div class="dg-result-box curse">
-                  <div class="dg-badge">每 3 回合 · 本回合醺诡降临（仅下回合生效）</div>
+                  <div class="dg-badge">${
+                    engine.getHellCurseTier() === 2
+                      ? '地狱 50+ 轮 · 强效醺诡（持续 2 轮 · 可叠加）'
+                      : engine.getHellCurseTier() === 1
+                        ? '地狱 25+ 轮 · 强化醺诡（本回合生效）'
+                        : '每 3 回合 · 本回合醺诡降临'
+                  }</div>
                   <h3>${GODDESS_CURSES[engine.pendingCurse].icon} 负面规则：${GODDESS_CURSES[engine.pendingCurse].name}</h3>
-                  <p>${GODDESS_CURSES[engine.pendingCurse].desc}</p>
+                  <p>${engine.getCurseDynamicDesc(engine.pendingCurse)}</p>
                   <div class="dg-result-btns">
                     <button class="dg-btn-primary" data-act="accept-curse">接受规则（免费）</button>
                     <button class="dg-btn-gold" data-act="reroll-curse" ${save.coins < 15 ? 'disabled' : ''}>🎲 花费 🪙 15 重掷规则</button>

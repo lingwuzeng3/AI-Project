@@ -48,6 +48,11 @@ export type GoddessCurseId =
   | 'curse_volatile'
   | 'curse_blur_roster';
 
+export interface ActiveCurse {
+  id: GoddessCurseId;
+  remainingTrays: number;
+}
+
 export interface GoddessCurseDef {
   id: GoddessCurseId;
   name: string;

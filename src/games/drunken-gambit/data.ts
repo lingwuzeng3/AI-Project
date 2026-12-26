@@ -280,11 +280,11 @@ export const TRICK_CARDS: Record<TrickCardId, TrickCardDef> = {
     icon: '💊',
     isBasic: true,
     category: 'defense',
-    desc: '【基本卡】立刻降低自身醉意值。',
+    desc: '【基本卡】小幅降低自身醉意值。',
     levelDescs: [
+      '立刻降低自身 3° 醉意。',
       '立刻降低自身 6° 醉意。',
-      '立刻降低自身 11° 醉意。',
-      '立刻降低自身 17° 醉意！',
+      '立刻降低自身 10° 醉意！',
     ],
   },
 
